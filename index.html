@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.9.1-202612061608">
+  <meta name="sh-build" content="3.10.0-202612061627">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.9.1'; </script>
+  <script>window.APP_VERSION = '3.10.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -3653,7 +3653,7 @@ const Finance = {
   tab: null,
   async render(view) {
     const fin = App.can('finance'), canReq = App.can('fund_requests');
-    const tabs = [['ringkasan', 'Ringkasan', fin], ['anggaran', 'Rencana anggaran', fin], ['transaksi', 'Penerimaan & pengeluaran', fin], ['pengajuan', 'Pengajuan dana', canReq]].filter(t => t[2]);
+    const tabs = [['ringkasan', 'Ringkasan', fin], ['anggaran', 'Rencana anggaran', fin], ['transaksi', 'Penerimaan & pengeluaran', fin], ['iuran', 'SPP & iuran', fin], ['pengajuan', 'Pengajuan dana', canReq]].filter(t => t[2]);
     if (!tabs.some(t => t[0] === Finance.tab)) Finance.tab = tabs[0][0];
     view.innerHTML = `<div class="page-head"><div><h2>Keuangan & Anggaran</h2><p>Rencana anggaran, penerimaan, pengeluaran, pengajuan & persetujuan dana, realisasi.</p></div></div>
       <div class="mode-banner" style="border-radius:12px;margin-bottom:14px">Alat monitoring internal sekolah — bukan pengganti sistem pelaporan keuangan resmi pemerintah.</div>
@@ -3661,6 +3661,7 @@ const Finance = {
     $$('.tab', view).forEach(t => t.onclick = () => { Finance.tab = t.dataset.t; Finance.render(view); });
     const el = $('#fn-body');
     if (Finance.tab === 'anggaran') return Entity.table(el, 'budgets', { onChange: () => L.refresh(['budgets']) });
+    if (Finance.tab === 'iuran') return Iuran.render(el);
     if (Finance.tab === 'transaksi') return Entity.table(el, 'transactions');
     if (Finance.tab === 'pengajuan') return Entity.table(el, 'fundRequests', { onRow: (r, reload) => Finance.request(r, reload) });
     el.innerHTML = UI.skeletonCards(4);
@@ -4003,6 +4004,248 @@ App.register('admin/integrasi', 'Integrasi', async view => {
     catch (err) { UI.err(err); }
   });
 });
+</script>
+
+  <script>
+/* ===================== SPP & Iuran siswa (50_Iuran.gs) — tab di menu Keuangan ===================== */
+const Iuran = {
+  mode: 'bayar', classId: '', q: '', d: null,
+  month(m) { return BULAN[Number(m.substr(5, 2)) - 1].substr(0, 3) + ' ' + m.substr(0, 4); },
+  can(a) { return App.can('finance', a); },
+  key() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+  },
+
+  async render(el) {
+    el.innerHTML = UI.skeleton(6);
+    try { Iuran.d = await rpc('fee.list', {}); } catch (err) { el.innerHTML = UI.empty('Gagal memuat', err.message, 'alert'); return; }
+    if (!el.isConnected) return;
+    if (!Iuran.d.fees.length) Iuran.mode = 'jenis';
+    const seg = (k, t) => '<button class="btn sm ' + (Iuran.mode === k ? 'primary' : '') + '" data-m="' + k + '">' + t + '</button>';
+    el.innerHTML = '<div class="row wrap mb">' + seg('bayar', 'Pembayaran siswa') + seg('jenis', 'Jenis iuran & kegiatan') + '</div><div data-b></div>';
+    $$('[data-m]', el).forEach(b => b.onclick = () => { Iuran.mode = b.dataset.m; Iuran.render(el); });
+    const box = el.querySelector('[data-b]');
+    if (Iuran.mode === 'jenis') Iuran.types(box, el); else Iuran.students(box);
+  },
+
+  /* ---------- Jenis iuran ---------- */
+  types(box, el) {
+    const d = Iuran.d;
+    const range = f => { if (f.category === 'KEGIATAN') return rupiah(f.items.reduce((a, x) => a + x.amount, 0)); const v = Object.values(f.rates).map(Number), a = Math.min(...v), b = Math.max(...v); return a === b ? rupiah(a) : rupiah(a) + ' – ' + rupiah(b); };
+    const when = f => f.category === 'KEGIATAN' ? 'Kegiatan' + (f.eventDate ? ' ' + fDate(f.eventDate) : '') + (f.dueDate ? ', bayar paling lambat ' + fDate(f.dueDate) : '') : f.kind === 'BULANAN' ? 'Tiap bulan, ' + Iuran.month(f.startMonth) + ' – ' + Iuran.month(f.endMonth) : 'Sekali bayar' + (f.dueDate ? ', paling lambat ' + fDate(f.dueDate) : '');
+    box.innerHTML = (Iuran.can('create') ? '<div class="toolbar"><span class="grow small muted">Tahun pelajaran ' + esc(d.year || 'belum aktif') + '</span><button class="btn" data-add>' + icon('plus') + 'Jenis iuran</button><button class="btn primary" data-ev>' + icon('plus') + 'Biaya kegiatan</button></div>' : '') +
+      (d.fees.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))">' + d.fees.map(f => '<div class="card card-pad"><div class="row between"><b style="font-size:16px">' + esc(f.name) + '</b><span class="badge">' + esc(f.year) + '</span></div>' +
+        '<div class="small muted">' + when(f) + '</div><div class="mt"><b>' + range(f) + '</b> <span class="small muted">· ' + (f.category === 'KEGIATAN' ? f.studentIds.length + ' peserta' : Object.keys(f.rates).length + ' kelas') + '</span></div>' +
+        (f.bills ? '<div class="mt">' + UI.progress(f.total ? Math.round(f.paid / f.total * 100) : 0) + '</div><div class="tiny muted">' + f.bills + ' siswa · terbayar ' + rupiah(f.paid) + ' dari ' + rupiah(f.total) + '</div>' + (f.overdue ? '<div class="tiny" style="color:var(--red)">Tunggakan ' + rupiah(f.overdue) + '</div>' : '') : '<div class="mt"><span class="badge yellow">Tagihan belum diterbitkan</span></div>') +
+        (Iuran.can('update') ? '<div class="row wrap mt"><button class="btn sm" data-e="' + esc(f.id) + '">' + icon('edit', 'sm') + 'Ubah</button>' + (f.year === d.year ? '<button class="btn sm ' + (f.bills ? '' : 'primary') + '" data-p="' + esc(f.id) + '" data-busy="Memeriksa…">' + icon('send', 'sm') + (f.bills ? 'Perbarui tagihan' : 'Terbitkan tagihan') + '</button>' : '') + '</div>' : '') + '</div>').join('') + '</div>'
+        : UI.empty('Belum ada jenis iuran', 'Buat iuran seperti SPP atau ujian, atau biaya kegiatan seperti studi tur, lalu terbitkan tagihannya.', 'bar'));
+    const again = () => Iuran.render(el);
+    const add = box.querySelector('[data-add]'); if (add) add.onclick = () => Iuran.typeForm(null, again);
+    const ev = box.querySelector('[data-ev]'); if (ev) ev.onclick = () => Iuran.eventForm(null, again);
+    $$('[data-e]', box).forEach(b => b.onclick = () => { const f = d.fees.find(x => x.id === b.dataset.e); (f.category === 'KEGIATAN' ? Iuran.eventForm : Iuran.typeForm)(f, again); });
+    $$('[data-p]', box).forEach(b => b.onclick = () => UI.busy(b, async () => {
+      try {
+        const x = await rpc('fee.publish', { id: b.dataset.p, dry: true });
+        const kept = x.kept ? ' ' + x.kept + ' tagihan yang sudah dibayar atau bertarif khusus tidak diubah.' : '';
+        if (!x.created && !x.updated) { UI.toast('Semua tagihan sudah sesuai.' + kept, 'ok'); return; }
+        if (!await UI.confirm('Terbitkan tagihan?', x.created + ' tagihan baru, ' + x.updated + ' tagihan disesuaikan.' + kept + ' Tagihan akan tampil di Portal Wali.', 'Terbitkan')) return;
+        await rpc('fee.publish', { id: b.dataset.p }); UI.toast('Tagihan diterbitkan.', 'ok'); again();
+      } catch (err) { UI.err(err); }
+    }));
+  },
+
+  typeForm(f, after) {
+    const d = Iuran.d, v = f || { kind: 'BULANAN', rates: {}, startMonth: today().substr(0, 7), endMonth: (/^\d{4}.(\d{4})$/.exec(d.year) || [0, today().substr(0, 4)])[1] + '-06' };
+    const grades = [...new Set(d.classes.map(c => c.grade))], depts = [...new Set(d.classes.map(c => c.dept).filter(Boolean))];
+    const m = UI.modal({ title: f ? 'Ubah iuran' : 'Jenis iuran baru', sticky: true, body: `<form class="stack" data-f>
+      <div class="field"><label>Nama iuran <span class="req">*</span></label><input class="input" name="name" maxlength="80" required placeholder="mis. SPP, Praktik magang, Ujian, Wisuda" value="${esc(v.name || '')}"></div>
+      <div class="field"><label>Penagihan</label><select class="input" name="kind"><option value="BULANAN" ${v.kind === 'BULANAN' ? 'selected' : ''}>Tiap bulan (mis. SPP)</option><option value="SEKALI" ${v.kind === 'SEKALI' ? 'selected' : ''}>Sekali bayar (mis. magang, ujian, wisuda)</option></select></div>
+      <div class="row wrap" data-mon style="gap:10px"><div class="field" style="flex:1"><label>Mulai bulan</label><input class="input" type="month" name="startMonth" value="${esc(v.startMonth || '')}"></div><div class="field" style="flex:1"><label>Sampai bulan</label><input class="input" type="month" name="endMonth" value="${esc(v.endMonth || '')}"></div></div>
+      <div class="field" data-once><label>Paling lambat dibayar (opsional)</label><input class="input" type="date" name="dueDate" value="${esc(v.dueDate || '')}"></div>
+      <div class="field"><label>Tarif per kelas <span data-per class="muted"></span></label><div class="small muted">Kelas yang dikosongkan tidak ditagih.</div>
+        <div class="row wrap mt" style="gap:8px"><input class="input" type="number" min="0" step="1" data-fill placeholder="Tarif" aria-label="Tarif untuk diisikan" style="width:130px"><select class="input" data-scope aria-label="Isikan ke" style="flex:1;min-width:140px"><option value="">Semua kelas</option>${grades.map(g => '<option value="g:' + esc(g) + '">Tingkat ' + esc(g) + '</option>').join('')}${depts.map(x => '<option value="d:' + esc(x) + '">Jurusan ' + esc(x) + '</option>').join('')}</select><button type="button" class="btn" data-apply>Isikan</button></div>
+        <div class="mt" style="max-height:260px;overflow:auto">${d.classes.map(c => '<div class="row between" style="padding:4px 0;gap:10px"><span class="grow">' + esc(c.name) + ' <span class="tiny muted">' + c.students + ' siswa</span></span><input class="input" type="number" min="0" step="1" data-c="' + esc(c.id) + '" aria-label="Tarif ' + esc(c.name) + '" style="width:140px" value="' + esc(v.rates[c.id] === undefined ? '' : v.rates[c.id]) + '"></div>').join('') || 'Belum ada kelas.'}</div></div>
+      <div class="field"><label>Keterangan</label><input class="input" name="notes" maxlength="300" value="${esc(v.notes || '')}"></div>
+      ${f && f.bills ? '<div class="small muted">Setelah tarif diubah, tekan Perbarui tagihan. Tagihan yang sudah dibayar tidak ikut berubah.</div>' : ''}</form>`,
+      footer: (f && Iuran.can('delete') ? '<button class="btn danger" data-del style="margin-right:auto">Hapus</button>' : '') + '<button class="btn" data-no>Batal</button><button class="btn primary" data-yes data-busy="Menyimpan…">' + icon('check') + 'Simpan</button>' });
+    const form = m.querySelector('[data-f]'), g = k => form.elements[k].value.trim();
+    const sync = () => { const b = g('kind') === 'BULANAN'; m.querySelector('[data-mon]').classList.toggle('hidden', !b); m.querySelector('[data-once]').classList.toggle('hidden', b); m.querySelector('[data-per]').textContent = b ? '(per bulan)' : '(sekali bayar)'; };
+    form.elements.kind.onchange = sync; sync();
+    form.onsubmit = e => e.preventDefault();
+    m.querySelector('[data-apply]').onclick = () => {
+      const s = m.querySelector('[data-scope]').value, val = m.querySelector('[data-fill]').value;
+      d.classes.forEach(c => { if (!s || s === 'g:' + c.grade || s === 'd:' + c.dept) m.querySelector('[data-c="' + c.id + '"]').value = val; });
+    };
+    m.querySelector('[data-no]').onclick = () => m.close();
+    const del = m.querySelector('[data-del]');
+    if (del) del.onclick = async () => {
+      if (!await UI.confirm('Hapus iuran ini?', 'Semua tagihannya ikut dihapus. Iuran yang sudah ada pembayarannya tidak bisa dihapus.', 'Hapus', true)) return;
+      try { await rpc('fee.delete', { id: f.id }); UI.toast('Iuran dihapus.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); }
+    };
+    m.querySelector('[data-yes]').onclick = e => {
+      if (!form.reportValidity()) return;
+      const rates = {}; $$('[data-c]', m).forEach(i => { if (Number(i.value) > 0) rates[i.dataset.c] = Number(i.value); });
+      const data = { id: f ? f.id : '', name: g('name'), kind: g('kind'), startMonth: g('startMonth'), endMonth: g('endMonth'), dueDate: g('dueDate'), notes: g('notes'), rates };
+      UI.busy(e.currentTarget, async () => { try { await rpc('fee.save', { data }); UI.toast('Iuran disimpan.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); } });
+    };
+  },
+
+  /* ---------- Biaya kegiatan: rincian biaya + peserta ---------- */
+  async eventForm(f, after) {
+    const d = Iuran.d, v = f || { items: [], studentIds: [] }, pick = new Set(v.studentIds);
+    const m = UI.modal({ title: f ? 'Ubah biaya kegiatan' : 'Biaya kegiatan baru', sticky: true, body: UI.skeleton(5), footer: '<span></span>' });
+    let all;
+    try { all = await rpc('fee.roster', {}); } catch (err) { m.close(); UI.err(err); return; }
+    if (!m.isConnected) return;
+    const item = x => '<div class="row" data-it style="gap:8px;margin-bottom:6px"><input class="input" data-n maxlength="80" placeholder="mis. Transportasi" aria-label="Nama biaya" style="flex:2;min-width:0" value="' + esc(x.name || '') + '"><input class="input" data-a type="number" min="1" step="1" placeholder="Rp" aria-label="Jumlah biaya" style="flex:1;min-width:0" value="' + esc(x.amount || '') + '"><button type="button" class="icon-btn" data-rm aria-label="Hapus rincian">' + icon('x', 'sm') + '</button></div>';
+    const cls = d.classes.map(c => ({ c, st: all.filter(s => s.classId === c.id) })).filter(x => x.st.length);
+    m.querySelector('.modal-b').innerHTML = '<form class="stack" data-f><div class="field"><label>Nama kegiatan <span class="req">*</span></label><input class="input" name="name" maxlength="80" required placeholder="mis. Studi tur, Perkemahan, Lomba" value="' + esc(v.name || '') + '"></div>' +
+      '<div class="row wrap" style="gap:10px"><div class="field" style="flex:1"><label>Tanggal kegiatan</label><input class="input" type="date" name="eventDate" value="' + esc(v.eventDate || '') + '"></div><div class="field" style="flex:1"><label>Bayar paling lambat</label><input class="input" type="date" name="dueDate" value="' + esc(v.dueDate || '') + '"></div></div>' +
+      '<div class="field"><label>Rincian biaya per siswa <span class="req">*</span></label><div data-items>' + (v.items.length ? v.items : [{}]).map(item).join('') + '</div><div class="row between"><button type="button" class="btn sm ghost" data-more>' + icon('plus', 'sm') + 'Tambah rincian</button><b data-sum></b></div></div>' +
+      '<div class="field"><label>Siswa peserta <span class="req">*</span> <span class="muted" data-cnt></span></label>' + (cls.map(x => '<details style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-top:6px"><summary style="cursor:pointer"><label style="display:inline-flex;gap:8px;align-items:center"><input type="checkbox" data-all="' + esc(x.c.id) + '">' + esc(x.c.name) + '</label> <span class="tiny muted" data-cc="' + esc(x.c.id) + '"></span></summary><div style="padding:6px 0 0 6px">' + x.st.map(s => '<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" data-st="' + esc(s.id) + '" data-of="' + esc(x.c.id) + '"' + (pick.has(s.id) ? ' checked' : '') + '>' + esc(s.name) + '</label>').join('') + '</div></details>').join('') || 'Belum ada siswa aktif.') + '</div>' +
+      '<div class="field"><label>Keterangan</label><input class="input" name="notes" maxlength="300" value="' + esc(v.notes || '') + '"></div>' +
+      (f && f.bills ? '<div class="small muted">Setelah diubah, tekan Perbarui tagihan. Tagihan yang sudah dibayar tidak ikut berubah.</div>' : '') + '</form>';
+    const foot = m.querySelector('.modal-f'), form = m.querySelector('[data-f]');
+    foot.innerHTML = (f && Iuran.can('delete') ? '<button class="btn danger" data-del style="margin-right:auto">Hapus</button>' : '') + '<button class="btn" data-no>Batal</button><button class="btn primary" data-yes data-busy="Menyimpan…">' + icon('check') + 'Simpan</button>';
+    form.onsubmit = e => e.preventDefault();
+    const items = () => $$('[data-it]', m).map(r => ({ name: r.querySelector('[data-n]').value.trim(), amount: Number(r.querySelector('[data-a]').value) || 0 })).filter(x => x.name || x.amount);
+    const boxes = $$('[data-st]', m);
+    const paint = () => {
+      const n = boxes.filter(b => b.checked).length, t = items().reduce((a, x) => a + x.amount, 0);
+      m.querySelector('[data-sum]').textContent = rupiah(t) + ' per siswa';
+      m.querySelector('[data-cnt]').textContent = n ? '(' + n + ' siswa, total ' + rupiah(n * t) + ')' : '';
+      $$('[data-all]', m).forEach(a => { const g = boxes.filter(b => b.dataset.of === a.dataset.all), k = g.filter(b => b.checked).length; a.checked = k === g.length; a.indeterminate = k > 0 && k < g.length; m.querySelector('[data-cc="' + a.dataset.all + '"]').textContent = k + ' dari ' + g.length + ' siswa'; });
+    };
+    $$('[data-all]', m).forEach(a => a.onchange = () => { boxes.filter(b => b.dataset.of === a.dataset.all).forEach(b => b.checked = a.checked); paint(); });
+    boxes.forEach(b => b.onchange = paint);
+    const list = m.querySelector('[data-items]');
+    list.oninput = paint;
+    list.onclick = e => { const x = e.target.closest('[data-rm]'); if (x) { x.closest('[data-it]').remove(); paint(); } };
+    m.querySelector('[data-more]').onclick = () => { list.insertAdjacentHTML('beforeend', item({})); const r = $$('[data-n]', list).pop(); if (r) r.focus(); };
+    paint();
+    foot.querySelector('[data-no]').onclick = () => m.close();
+    const del = foot.querySelector('[data-del]');
+    if (del) del.onclick = async () => {
+      if (!await UI.confirm('Hapus biaya kegiatan ini?', 'Semua tagihannya ikut dihapus. Yang sudah ada pembayarannya tidak bisa dihapus.', 'Hapus', true)) return;
+      try { await rpc('fee.delete', { id: f.id }); UI.toast('Biaya kegiatan dihapus.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); }
+    };
+    foot.querySelector('[data-yes]').onclick = e => {
+      if (!form.reportValidity()) return;
+      const g = k => form.elements[k].value.trim();
+      // Peserta yang sudah tidak aktif tidak tampil di daftar, tetapi tetap dipertahankan
+      const shown = new Set(boxes.map(b => b.dataset.st)), gone = v.studentIds.filter(id => !shown.has(id));
+      const data = { id: f ? f.id : '', category: 'KEGIATAN', name: g('name'), eventDate: g('eventDate'), dueDate: g('dueDate'), notes: g('notes'), items: items(), studentIds: boxes.filter(b => b.checked).map(b => b.dataset.st).concat(gone) };
+      UI.busy(e.currentTarget, async () => { try { await rpc('fee.save', { data }); UI.toast('Biaya kegiatan disimpan. Tekan Terbitkan tagihan bila sudah siap.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); } });
+    };
+  },
+
+  /* ---------- Pembayaran ---------- */
+  students(box) {
+    const d = Iuran.d;
+    if (!d.classes.some(c => c.id === Iuran.classId)) Iuran.classId = (d.classes[0] || {}).id || '';
+    box.innerHTML = '<div class="toolbar"><select class="input" data-cls aria-label="Kelas">' + d.classes.map(c => '<option value="' + esc(c.id) + '"' + (c.id === Iuran.classId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select><div class="input-icon search">' + icon('search') + '<input class="input" data-q placeholder="Cari nama atau NIS" value="' + esc(Iuran.q) + '"></div></div><div class="card" data-list></div>';
+    const load = async () => {
+      const list = box.querySelector('[data-list]'), q = Iuran.q.length >= 3 ? Iuran.q : '', stamp = q + '|' + Iuran.classId;
+      list.dataset.s = stamp; list.innerHTML = UI.skeleton(6);
+      let rows;
+      try { rows = await rpc('fee.students', { classId: Iuran.classId, q }); } catch (err) { list.innerHTML = UI.empty('Gagal memuat', err.message, 'alert'); return; }
+      if (list.dataset.s !== stamp) return;
+      if (!rows.length) { list.innerHTML = UI.empty('Tidak ada siswa', q ? 'Coba kata kunci lain.' : '', 'student'); return; }
+      const sum = k => rows.reduce((a, r) => a + r[k], 0);
+      list.innerHTML = '<div class="card-h"><div class="grow small">Terbayar <b>' + rupiah(sum('paid')) + '</b> · sisa <b>' + rupiah(sum('remaining')) + '</b>' + (sum('overdue') ? ' · <b style="color:var(--red)">tunggakan ' + rupiah(sum('overdue')) + '</b>' : '') + '</div></div>' +
+        '<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Siswa</th><th class="num">Terbayar</th><th class="num">Sisa</th><th>Status</th></tr></thead><tbody>' + rows.map(r => '<tr class="click" data-s="' + esc(r.id) + '"><td class="primary-cell" data-label="Siswa">' + esc(r.name) + '<div class="tiny faint" style="font-weight:500">' + esc((r.className || '') + ' · NIS ' + (r.nis || '-')) + '</div></td><td class="num" data-label="Terbayar">' + rupiah(r.paid) + '</td><td class="num" data-label="Sisa">' + rupiah(r.remaining) + '</td><td data-label="Status">' +
+          (!r.bills ? '<span class="badge">Tidak ada tagihan</span>' : r.overdue ? '<span class="badge red">Tunggakan ' + rupiah(r.overdue) + '</span>' : r.remaining ? '<span class="badge yellow">Belum lunas</span>' : '<span class="badge green">Lunas</span>') + '</td></tr>').join('') + '</tbody></table></div>';
+      $$('[data-s]', list).forEach(tr => tr.onclick = () => Iuran.student(tr.dataset.s, load));
+    };
+    box.querySelector('[data-cls]').onchange = e => { Iuran.classId = e.target.value; Iuran.q = ''; box.querySelector('[data-q]').value = ''; load(); };
+    box.querySelector('[data-q]').oninput = debounce(e => { Iuran.q = e.target.value.trim(); load(); }, 400);
+    load();
+  },
+
+  async student(id, after) {
+    const m = UI.modal({ title: 'Iuran siswa', sticky: true, body: UI.skeleton(5), footer: '<button class="btn" data-no>Tutup</button>', onClose: () => after() });
+    const foot = m.querySelector('.modal-f'), body = m.querySelector('.modal-b');
+    let d;
+    const load = async () => {
+      try { d = await rpc('fee.student', { studentId: id }); } catch (err) { m.close(); UI.err(err); return; }
+      if (m.isConnected) draw();
+    };
+    const draw = () => {
+      const key = Iuran.key(), pay = Iuran.can('create'), open = d.bills.filter(b => b.status === 'AKTIF');
+      m.querySelector('.modal-h h3').textContent = d.student.name + ' · ' + (d.student.className || '-');
+      body.innerHTML = (d.bills.length ? d.bills.map(b => '<div style="padding:10px 0;border-bottom:1px solid var(--border)"><div class="row between wrap"><div class="grow"><b>' + esc(b.name) + '</b> <span class="tiny muted">' + esc(b.year) + '</span>' + (b.custom ? ' <span class="badge" title="' + esc(b.note) + '">Khusus: ' + esc(b.note) + '</span>' : '') +
+          '<div class="small muted">' + (b.status !== 'AKTIF' ? 'Tidak ditagih' : rupiah(b.amount) + (b.kind === 'BULANAN' ? ' × ' + b.parts.length + ' bulan' : '') + ' · ' + (b.remaining ? 'sisa <b>' + rupiah(b.remaining) + '</b>' : '<b>lunas</b>') + (b.overdue ? ' · <b style="color:var(--red)">tunggakan ' + rupiah(b.overdue) + '</b>' : '')) + '</div></div>' +
+          (Iuran.can('update') ? '<button class="btn sm ghost" data-edit="' + esc(b.id) + '" aria-label="Atur tagihan ' + esc(b.name) + '">' + icon('edit', 'sm') + '</button>' : '') + '</div>' +
+          (b.kind === 'BULANAN' && b.status === 'AKTIF' ? '<div class="row wrap mt" style="gap:4px">' + b.parts.map(x => '<span class="badge ' + (x.paid >= x.amount ? 'green' : x.late ? 'red' : x.paid ? 'yellow' : '') + '">' + Iuran.month(x.month) + '</span>').join('') + '</div>' : '') +
+          (pay && b.status === 'AKTIF' && b.remaining ? '<div class="row wrap mt" style="gap:8px"><input class="input" type="number" min="0" max="' + b.remaining + '" step="1" data-pay="' + esc(b.id) + '" placeholder="Bayar berapa?" aria-label="Bayar ' + esc(b.name) + '" style="width:160px">' +
+            (b.kind === 'BULANAN' ? '<button type="button" class="btn sm" data-set="' + esc(b.id) + '" data-v="' + Iuran.oneMonth(b) + '">1 bulan</button>' : '') + (b.overdue ? '<button type="button" class="btn sm" data-set="' + esc(b.id) + '" data-v="' + b.overdue + '">Tunggakan</button>' : '') + '<button type="button" class="btn sm" data-set="' + esc(b.id) + '" data-v="' + b.remaining + '">Lunas</button></div>' : '') + '</div>').join('') : UI.empty('Belum ada tagihan', 'Terbitkan dari Jenis iuran & kegiatan.', 'bar')) +
+        (pay && open.some(b => b.remaining) ? '<div class="row wrap mt" style="gap:10px"><div class="field" style="flex:1"><label>Tanggal bayar</label><input class="input" type="date" data-date value="' + today() + '" max="' + today() + '"></div><div class="field" style="flex:1"><label>Cara bayar</label><select class="input" data-method>' + d.methods.map(x => '<option>' + esc(x) + '</option>').join('') + '</select></div></div>' : '') +
+        (d.receipts.length ? '<h4 class="mt">Riwayat pembayaran</h4>' + d.receipts.map(r => '<div class="row between" style="padding:8px 0;gap:8px' + (r.cancelled ? ';opacity:.55' : '') + '"><div class="grow"><b>' + rupiah(r.total) + '</b> <span class="small muted">' + fDate(r.date) + ' · ' + esc(r.number) + '</span>' + (r.cancelled ? ' <span class="badge red">Dibatalkan</span>' : '') + '<div class="tiny muted">' + esc(r.items.map(x => x.label).join('; ')) + '</div></div>' +
+          (r.cancelled ? '' : '<button class="btn sm" data-print="' + esc(r.transactionId) + '" aria-label="Cetak kuitansi">' + icon('printer', 'sm') + '</button>' + (Iuran.can('update') ? '<button class="btn sm ghost" data-void="' + esc(r.transactionId) + '">Batalkan</button>' : '')) + '</div>').join('') : '');
+      foot.innerHTML = '<button class="btn" data-no>Tutup</button>' + (pay && open.some(b => b.remaining) ? '<button class="btn primary" data-ok data-busy="Menyimpan…" disabled>Catat pembayaran</button>' : '');
+      foot.querySelector('[data-no]').onclick = () => m.close();
+      const ok = foot.querySelector('[data-ok]'), inputs = $$('[data-pay]', body);
+      const items = () => inputs.filter(i => Number(i.value) > 0).map(i => ({ billId: i.dataset.pay, amount: Number(i.value) }));
+      const total = () => { const t = items().reduce((a, x) => a + x.amount, 0); if (ok) { ok.disabled = !t; ok.textContent = t ? 'Catat pembayaran ' + rupiah(t) : 'Catat pembayaran'; } };
+      inputs.forEach(i => i.oninput = total);
+      $$('[data-set]', body).forEach(b => b.onclick = () => { body.querySelector('[data-pay="' + b.dataset.set + '"]').value = b.dataset.v; total(); });
+      $$('[data-edit]', body).forEach(b => b.onclick = () => Iuran.billForm(d.bills.find(x => x.id === b.dataset.edit), load));
+      $$('[data-print]', body).forEach(b => b.onclick = () => Iuran.print(d.receipts.find(r => r.transactionId === b.dataset.print)));
+      $$('[data-void]', body).forEach(b => b.onclick = () => Iuran.cancel(d.receipts.find(r => r.transactionId === b.dataset.void), load));
+      if (ok) ok.onclick = () => {
+        if (inputs.some(i => !i.reportValidity())) return;
+        UI.busy(ok, async () => {
+          try {
+            const r = await rpc('fee.pay', { key, studentId: id, date: body.querySelector('[data-date]').value, method: body.querySelector('[data-method]').value, items: items() });
+            UI.toast('Pembayaran tercatat, no. ' + r.number + '.', 'ok');
+            await load();
+            if (await UI.confirm('Cetak kuitansi?', rupiah(r.total) + ' dari ' + r.name + '.', 'Cetak')) Iuran.print(r);
+          } catch (err) { UI.err(err); }
+        });
+      };
+    };
+    foot.querySelector('[data-no]').onclick = () => m.close();
+    load();
+  },
+  oneMonth(b) { const x = b.parts.find(y => y.paid < y.amount); return x ? x.amount - x.paid : 0; },
+
+  billForm(b, after) {
+    const mon = b.kind === 'BULANAN';
+    const m = UI.modal({ title: 'Atur tagihan: ' + b.name, size: 'narrow', sticky: true, body: `<form class="stack" data-f>
+      <div class="field"><label>Tarif siswa ini${mon ? ' (per bulan)' : ''}</label><input class="input" type="number" min="1" step="1" name="amount" value="${esc(b.amount)}"></div>
+      ${mon ? '<div class="row" style="gap:10px"><div class="field" style="flex:1"><label>Mulai</label><input class="input" type="month" name="startMonth" value="' + esc(b.startMonth) + '"></div><div class="field" style="flex:1"><label>Sampai</label><input class="input" type="month" name="endMonth" value="' + esc(b.endMonth) + '"></div></div>' : ''}
+      <label class="switch"><input type="checkbox" name="off" ${b.status !== 'AKTIF' ? 'checked' : ''}>Bebaskan siswa dari iuran ini</label>
+      <div class="field"><label>Alasan <span class="req">*</span></label><input class="input" name="note" maxlength="200" required placeholder="mis. Keringanan, masuk bulan Januari" value="${esc(b.note)}"><div class="tiny muted">Hanya terlihat oleh petugas keuangan.</div></div></form>`,
+      footer: '<button class="btn" data-no>Batal</button><button class="btn primary" data-yes data-busy="Menyimpan…">Simpan</button>' });
+    const f = m.querySelector('[data-f]'), g = k => f.elements[k] ? f.elements[k].value.trim() : '';
+    f.onsubmit = e => e.preventDefault();
+    m.querySelector('[data-no]').onclick = () => m.close();
+    m.querySelector('[data-yes]').onclick = e => { if (f.reportValidity()) UI.busy(e.currentTarget, async () => {
+      try { await rpc('fee.billSave', { id: b.id, amount: g('amount'), startMonth: g('startMonth'), endMonth: g('endMonth'), note: g('note'), status: f.elements.off.checked ? 'BATAL' : 'AKTIF' }); UI.toast('Tagihan disimpan.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); }
+    }); };
+  },
+
+  cancel(r, after) {
+    const m = UI.modal({ title: 'Batalkan pembayaran ' + r.number, size: 'narrow', body: '<p style="margin:0 0 10px">' + rupiah(r.total) + ' dari ' + esc(r.name) + ' akan dibatalkan, termasuk di buku kas.</p><div class="field"><label>Alasan</label><input class="input" data-r maxlength="200"></div>', footer: '<button class="btn" data-no>Tidak</button><button class="btn danger" data-yes data-busy="Membatalkan…">Batalkan pembayaran</button>' });
+    m.querySelector('[data-no]').onclick = () => m.close();
+    m.querySelector('[data-yes]').onclick = e => UI.busy(e.currentTarget, async () => {
+      try { await rpc('fee.cancel', { transactionId: r.transactionId, reason: m.querySelector('[data-r]').value }); UI.toast('Pembayaran dibatalkan.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); }
+    });
+  },
+
+  print(r) {
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kuitansi ' + esc(r.number) + '</title><style>body{font-family:Arial,sans-serif;margin:12mm;color:#111;font-size:13px}h1{font-size:16px;margin:0}h2{font-size:14px;margin:14px 0 8px;text-align:center}table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 0}.i td{border-bottom:1px solid #bbb;padding:6px 0}.n{text-align:right;white-space:nowrap}.t td{font-weight:bold}.g{margin-top:26px;margin-left:60%;text-align:center}</style></head><body>' +
+      '<h1>' + esc(r.school) + '</h1><div>' + esc(r.address) + '</div><hr><h2>KUITANSI PEMBAYARAN</h2><table><tr><td style="width:110px">No.</td><td>' + esc(r.number) + '</td></tr><tr><td>Nama</td><td>' + esc(r.name) + '</td></tr><tr><td>Kelas / NIS</td><td>' + esc((r.className || '-') + ' / ' + (r.nis || '-')) + '</td></tr><tr><td>Cara bayar</td><td>' + esc(r.method) + '</td></tr></table><br>' +
+      '<table class="i">' + r.items.map(x => '<tr><td>' + esc(x.label) + '</td><td class="n">' + rupiah(x.amount) + '</td></tr>').join('') + '<tr class="t"><td>Jumlah</td><td class="n">' + rupiah(r.total) + '</td></tr></table>' +
+      '<div class="g">' + fDate(r.date) + '<br>Penerima<br><br><br><br>' + esc(r.receiver) + '</div></body></html>';
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+    setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { UI.toast('Gagal membuka jendela cetak.', 'err'); } setTimeout(() => f.remove(), 60000); }, 300);
+  }
+};
 </script>
 
   <script>
@@ -5989,7 +6232,7 @@ const Wali = {
     root.innerHTML = `<div class="wl"><div class="wl-login">
       <div class="wl-logo" style="width:52px;height:52px">${icon('users')}</div>
       <h1>Portal Wali</h1>
-      <p class="wl-note" style="margin:0">${esc(info.school || '')}<br>Lihat kehadiran, catatan, dan jadwal pelajaran putra-putri Anda.</p>
+      <p class="wl-note" style="margin:0">${esc(info.school || '')}<br>Lihat kehadiran, catatan, pembayaran, dan jadwal pelajaran putra-putri Anda.</p>
       ${!info.enabled ? '<div class="wl-msg" style="background:#fbf3dc;color:#7a5b0e">Portal Wali belum dibuka oleh sekolah.</div>' + Wali.back() : `
       ${msg ? '<div class="wl-msg">' + esc(msg) + '</div>' : ''}
       <form class="wl-card" id="wl-form" style="margin-top:16px" autocomplete="on">
@@ -6066,7 +6309,7 @@ const Wali = {
   },
 
   renderKid(d, k) {
-    const s = d.student, tabs = [['hadir', 'Kehadiran']].concat(d.discipline ? [['disiplin', 'Kedisiplinan']] : []).concat([['jadwal', 'Jadwal'], ['kalender', 'Kalender']]);
+    const s = d.student, tabs = [['hadir', 'Kehadiran']].concat(d.discipline ? [['disiplin', 'Kedisiplinan']] : []).concat(d.fees ? [['bayar', 'Pembayaran']] : []).concat([['jadwal', 'Jadwal'], ['kalender', 'Kalender']]);
     if (!tabs.some(t => t[0] === Wali.tab)) Wali.tab = 'hadir';
     $('#wl-body').innerHTML = `<div class="wl-card" style="display:flex;gap:14px;align-items:center">
         <div class="wl-ava">${esc((s.name || '?').charAt(0))}</div>
@@ -6080,6 +6323,7 @@ const Wali = {
     const el = $('#wl-tabbody');
     if (Wali.tab === 'hadir') el.innerHTML = Wali.attendance(d);
     if (Wali.tab === 'disiplin') el.innerHTML = Wali.discipline(d.discipline);
+    if (Wali.tab === 'bayar') el.innerHTML = Wali.fees(d.fees);
     if (Wali.tab === 'jadwal') el.innerHTML = Wali.schedule(d.schedule);
     if (Wali.tab === 'kalender') el.innerHTML = Wali.calendar(d.calendar);
     const pv = $('#wl-prev'), nx = $('#wl-next');
@@ -6121,6 +6365,18 @@ const Wali = {
         (r.followUpStatus ? '<div style="margin-top:4px">' + Wali.chip('', lbl(r.followUpStatus)) + '</div>' : '') + '</div></div>').join('')
         : '<div class="wl-empty" style="margin-top:8px">Tidak ada catatan pelanggaran. Alhamdulillah.</div>'}
       <p class="wl-note" style="margin:12px 0 0">Ingin membicarakan catatan ini? Hubungi wali kelas.</p></div>`;
+  },
+
+  fees(x) {
+    const mon = m => BULAN[Number(m.substr(5, 2)) - 1].substr(0, 3) + ' ' + m.substr(0, 4);
+    if (!x.bills.length) return '<div class="wl-card wl-empty">Belum ada tagihan dari sekolah.</div>';
+    return '<div class="wl-card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><div class="wl-h3" style="margin:0">' + (x.overdue ? 'Sudah jatuh tempo' : 'Tidak ada tunggakan') + '</div><div class="wl-note">Sisa seluruh tagihan ' + rupiah(x.remaining) + '</div></div><b style="font-size:20px;white-space:nowrap;color:' + (x.overdue ? '#991b1b' : '#166534') + '">' + rupiah(x.overdue) + '</b></div></div>' +
+      x.bills.map(b => '<div class="wl-card" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px"><div><b>' + esc(b.name) + '</b><div class="wl-note">' + esc(b.year) + (b.eventDate ? ' · kegiatan ' + fDate(b.eventDate) : '') + (b.dueDate ? ' · paling lambat ' + fDate(b.dueDate) : '') + '</div></div>' + (b.remaining <= 0 ? Wali.chip('H', 'Lunas') : b.overdue ? Wali.chip('A', 'Tunggakan ' + rupiah(b.overdue)) : Wali.chip('T', 'Belum lunas')) + '</div>' +
+        '<p class="wl-note" style="margin:8px 0">Terbayar ' + rupiah(b.paid) + ' dari ' + rupiah(b.total) + '</p>' +
+        (b.items.length ? b.items.map(i => '<div class="wl-note" style="display:flex;justify-content:space-between;gap:10px"><span>' + esc(i.name) + '</span><span>' + rupiah(i.amount) + '</span></div>').join('') : '') +
+        (b.parts.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' + b.parts.map(p => Wali.chip(p.paid >= p.amount ? 'H' : p.late ? 'A' : p.paid ? 'T' : '', mon(p.month) + (p.paid >= p.amount ? ' lunas' : p.late ? ' belum' : ''))).join('') + '</div>' : '') + '</div>').join('') +
+      (x.payments.length ? '<div class="wl-card" style="margin-top:12px"><div class="wl-h3" style="margin-top:0">Riwayat pembayaran</div>' + x.payments.map(p => '<div class="wl-row"><div class="wl-d">' + fDate(p.date) + '</div><div style="flex:1;min-width:0"><b>' + rupiah(p.total) + '</b><div class="wl-note">' + esc(p.items.map(i => i.label).join('; ')) + '<br>No. ' + esc(p.number) + '</div></div></div>').join('') + '</div>' : '') +
+      '<p class="wl-note" style="margin-top:12px">Pembayaran dicatat oleh bendahara sekolah. Bila ada yang tidak sesuai, hubungi bendahara dengan membawa kuitansi.</p>';
   },
 
   schedule(rows) {
