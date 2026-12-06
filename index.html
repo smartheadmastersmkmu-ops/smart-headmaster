@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.8.1-202612061529">
+  <meta name="sh-build" content="3.9.0-202612061551">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.8.1'; </script>
+  <script>window.APP_VERSION = '3.9.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -780,7 +780,9 @@ const App = {
   start() {
     this.applyTheme(store('theme') || 'auto');
     const token = sess('token');
-    if (token) { this.state.token = token; this.boot().catch(() => this.renderLogin()); }
+    const toFront = () => { window.INITIAL_ROUTE = ''; typeof Portal !== 'undefined' ? Portal.front($('#root')) : this.renderLogin(); };
+    if (window.INITIAL_ROUTE === 'ujian' && typeof Cbt !== 'undefined') Cbt.front($('#root'), { back: toFront });
+    else if (token) { this.state.token = token; this.boot().catch(() => this.renderLogin()); }
     // Orang tua yang pernah masuk Portal Wali di perangkat ini langsung dibawa ke Portal Wali.
     else if (typeof Wali !== 'undefined' && Wali.token() && !window.INITIAL_ROUTE) Wali.front($('#root'), { back: () => typeof Portal !== 'undefined' ? Portal.front($('#root')) : this.renderLogin() });
     // Tanpa sesi: portal informasi sekolah selalu jadi layar depan (bila portal dibuka);
@@ -827,6 +829,7 @@ const App = {
             <p class="tiny faint" style="margin:0">Lupa kata sandi? Hubungi administrator untuk reset. Sesi berakhir otomatis setelah 12 jam.</p>
             ${typeof Portal !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-portal">' + icon('arrowLeft') + 'Portal informasi sekolah</button>' : ''}
             ${typeof Wali !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-wali">' + icon('users') + 'Orang tua/wali? Masuk Portal Wali</button>' : ''}
+            ${typeof Cbt !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-cbt">' + icon('student') + 'Siswa? Masuk Ujian CBT</button>' : ''}
             ${demoLoginPanel()}
           </form>
         </section>
@@ -836,6 +839,7 @@ const App = {
       $('#login-form').requestSubmit();
     });
     if ($('#lg-portal')) $('#lg-portal').onclick = () => Portal.front($('#root'), { fromLogin: true });
+    if ($('#lg-cbt')) $('#lg-cbt').onclick = () => Cbt.front($('#root'), { back: () => this.renderLogin() });
     if ($('#lg-wali')) $('#lg-wali').onclick = () => Wali.front($('#root'), { back: () => this.renderLogin() });
     $('#login-form').onsubmit = e => {
       e.preventDefault();
@@ -925,6 +929,7 @@ const App = {
       { r: 'kurikulum', label: 'Kurikulum & Administrasi', icon: 'book', show: c('curriculum') || c('calendar') },
       { group: 'Bank & Ujian' },
       { r: 'soal', label: 'SISOAL AI — Penyusunan Soal', icon: 'journal', show: !!(this.state.soal && this.state.soal.enabled) && (c('soal') || c('soal_cetak')) },
+      { r: 'cbt', label: 'Ujian CBT', icon: 'clipboard', show: c('cbt') },
       { group: 'Jurusan & Layanan' },
       { r: 'jurusan', label: 'Pengembangan Jurusan', icon: 'dept', show: c('dept_dev') },
       { r: 'sarpras', label: 'Sarana Prasarana', icon: 'school', show: c('facilities') || c('facility_requests') },
@@ -954,7 +959,7 @@ const App = {
 
   /* Menu ringkas per peran: urutan menu harian; sisanya masuk kelompok Lainnya. Hanya tampilan, bukan hak akses. */
   MENU_DAILY: {
-    GURU: ['beranda', 'absensi', 'absensi-siswa', 'pembelajaran', 'jadwal', 'nilai', 'kurikulum', 'soal', 'tugas'],
+    GURU: ['beranda', 'absensi', 'absensi-siswa', 'pembelajaran', 'jadwal', 'nilai', 'kurikulum', 'soal', 'cbt', 'tugas'],
     TU: ['beranda', 'absensi', 'absensi-guru', 'absensi-siswa', 'surat', 'master', 'ppdb', 'portal', 'tugas']
   },
   menuSplit(items) {
@@ -5173,7 +5178,7 @@ const Portal = {
           <span class="pt-kicker">PORTAL RESMI SEKOLAH</span>
           <h1>Kabar sekolah, langsung dari sumbernya.</h1>
           <p>Pengumuman, agenda kegiatan, dan informasi pendaftaran siswa baru ${esc(s.name)}, diperbarui oleh pihak sekolah.</p>
-          <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Daftar Siswa Baru</a>' : ''}<a class="pt-btn line" href="#pt-news">Lihat Pengumuman</a>${d.wali && typeof Wali !== 'undefined' ? '<button type="button" class="pt-btn light" data-wali>Portal Wali (orang tua)</button>' : ''}</div>
+          <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Daftar Siswa Baru</a>' : ''}<a class="pt-btn line" href="#pt-news">Lihat Pengumuman</a>${d.wali && typeof Wali !== 'undefined' ? '<button type="button" class="pt-btn light" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn light" data-cbt>Ujian CBT (siswa)</button>' : ''}</div>
         </div>
         ${pinned ? Portal.newsCard(pinned, true) : ''}
       </div></section>
@@ -5225,6 +5230,7 @@ const Portal = {
     });
     root.querySelectorAll('[data-enter]').forEach(b => b.onclick = () => App.renderLogin());
     const po = Portal.opts;
+    root.querySelectorAll('[data-cbt]').forEach(b => b.onclick = () => Cbt.front(root, { back: () => Portal.front(root, po) }));
     root.querySelectorAll('[data-wali]').forEach(b => b.onclick = () => Wali.front(root, { back: () => Portal.front(root, po) }));
     root.querySelectorAll('a[href^="#pt-"]').forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.getAttribute('href').substr(1)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   },
@@ -5289,7 +5295,7 @@ const Portal = {
             <h1>Kabar sekolah, <span>langsung</span> dari sumbernya.</h1>
             <div class="pm-bar"></div>
             <p>Pengumuman, agenda kegiatan, dan informasi pendaftaran siswa baru ${esc(s.name)}, diperbarui oleh pihak sekolah.</p>
-            <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Info PPDB ' + esc(pp.year || '') + '</a>' : '<a class="pt-btn em" href="#pt-news">Lihat Pengumuman</a>'}${d.majors.length ? '<a class="pt-btn ghost" href="#pt-majors">Program Keahlian</a>' : ''}${wali ? '<button type="button" class="pt-btn ghost" data-wali>Portal Wali (orang tua)</button>' : ''}</div>
+            <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Info PPDB ' + esc(pp.year || '') + '</a>' : '<a class="pt-btn em" href="#pt-news">Lihat Pengumuman</a>'}${d.majors.length ? '<a class="pt-btn ghost" href="#pt-majors">Program Keahlian</a>' : ''}${wali ? '<button type="button" class="pt-btn ghost" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn ghost" data-cbt>Ujian CBT (siswa)</button>' : ''}</div>
           </div>
           <figure class="pm-media" style="margin:0">${hero ? '<img src="' + esc(hero.imageUrl) + '" alt="' + esc(hero.title || ('Foto ' + s.name)) + '" referrerpolicy="no-referrer">' + (hero.title ? '<figcaption>' + esc(hero.title) + '</figcaption>' : '')
             : '<div class="pm-motto"><div class="pt-logo">' + Portal.logo + '</div><b>' + esc(s.name) + '</b><span>' + esc(s.tagline || s.address || 'Portal informasi resmi sekolah') + '</span></div>'}</figure>
@@ -6274,6 +6280,641 @@ const WaliAdmin = {
   }
 };
 App.register('akses-wali', 'Akses Wali', v => WaliAdmin.render(v));
+</script>
+
+  <style>
+/* Ujian CBT — layar siswa (tema terang tetap, ramah HP) */
+.cb{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f1e3d;background:#f4f6f8;min-height:100vh;min-height:100dvh;font-size:16px;line-height:1.55;overflow-x:hidden}
+.cb.run{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cb.run input,.cb.run textarea{-webkit-user-select:text;user-select:text}
+.cb-wrap{max-width:760px;margin:0 auto;padding:16px}
+.cb-login{max-width:420px;margin:6vh auto 40px;padding:0 16px}
+.cb h1{font-size:25px;margin:0 0 6px;font-weight:800;line-height:1.25}
+.cb-card{background:#fff;border:1px solid #e4e8ee;border-radius:18px;padding:18px;margin-top:14px}
+.cb-f{display:flex;flex-direction:column;gap:6px;margin-top:14px}.cb-f label{font-weight:700;font-size:14px}
+.cb-in{min-height:50px;width:100%;box-sizing:border-box;border-radius:12px;border:1.5px solid #cfd6e0;padding:10px 14px;font-size:17px;font-family:inherit;background:#fff;color:#0f1e3d}
+.cb-in:focus{outline:3px solid rgba(4,120,87,.25);border-color:#047857}
+textarea.cb-in{min-height:170px;resize:vertical}
+.cb-code{letter-spacing:.35em;font-weight:800;text-transform:uppercase;text-align:center}
+.cb-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:13px;font-weight:800;font-size:15.5px;border:1.5px solid #d5dbe4;background:#fff;color:#0f1e3d;cursor:pointer;font-family:inherit}
+.cb-btn.em{background:#047857;border-color:#047857;color:#fff}.cb-btn.warn{background:#fef3c7;border-color:#f2c94c;color:#7a5b0e}.cb-btn.full{width:100%}
+.cb-btn:disabled{opacity:.5;cursor:not-allowed}
+.cb-msg{background:#fef2f2;color:#991b1b;border-radius:12px;padding:10px 14px;font-size:14.5px;margin-top:12px}
+.cb-note{font-size:14px;color:#56657a;margin:0}
+.cb-top{position:sticky;top:0;z-index:20;background:#0f1e3d;color:#fff}
+.cb-top>div{max-width:760px;margin:0 auto;padding:9px 16px;display:flex;align-items:center;gap:12px}
+.cb-time{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;background:#1b2b52;border-radius:10px;padding:3px 12px}
+.cb-time.low{background:#b91c1c}
+.cb-st{font-size:12px;color:#b9c6da}.cb-st.off{color:#fbbf24;font-weight:700}
+.cb-stim{background:#f4f6f8;border-left:4px solid #c9971c;border-radius:8px;padding:12px 14px;margin:0 0 14px;white-space:pre-line;overflow-x:auto}
+.cb-stim table{border-collapse:collapse;margin:6px 0;white-space:normal}.cb-stim td{border:1px solid #cfd6e0;padding:5px 9px;background:#fff}
+.cb-q{white-space:pre-line;font-size:17px;font-weight:600}
+.cb-img{max-width:100%;border-radius:10px;margin:0 0 12px;display:block;pointer-events:none}
+.cb-opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:inherit;background:#fff;color:inherit;border:1.5px solid #d5dbe4;border-radius:14px;padding:12px 14px;margin-top:10px;cursor:pointer;min-height:52px}
+.cb-opt b{flex:none;width:30px;height:30px;border-radius:50%;background:#eef1f5;display:grid;place-items:center;font-size:14px}
+.cb-opt.multi b{border-radius:8px}
+.cb-opt[aria-pressed=true]{border-color:#047857;background:#ecfdf5}.cb-opt[aria-pressed=true] b{background:#047857;color:#fff}
+.cb-opt span{white-space:pre-line;padding-top:2px}
+.cb-pair{border-top:1px solid #eef1f5;padding:12px 0}.cb-pair p{margin:0 0 6px;font-weight:600}
+.cb-nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px}
+.cb-nav .cb-btn{padding:0 8px;font-size:14.5px}
+.cb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
+.cb-no{min-height:46px;border-radius:11px;border:1.5px solid #d5dbe4;background:#fff;font:inherit;font-weight:800;color:#0f1e3d;cursor:pointer}
+.cb-no.done{background:#047857;border-color:#047857;color:#fff}.cb-no.flag{background:#f2c94c;border-color:#f2c94c;color:#0f1e3d}.cb-no.cur{outline:3px solid #0f1e3d;outline-offset:1px}
+.cb-over{position:fixed;inset:0;z-index:100;background:#0f1e3d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px}
+.cb-over h2{font-size:24px;margin:0;font-weight:800}.cb-over p{margin:0;max-width:440px;color:#d4dcea}
+.cb-over.red{background:#7f1d1d}.cb-over.red p{color:#fde2e2}
+.cb-wm{position:fixed;inset:0;z-index:15;pointer-events:none;display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;overflow:hidden;opacity:.07;font-weight:800;font-size:15px}
+.cb-wm i{font-style:normal;transform:rotate(-24deg);white-space:nowrap}
+@media print{.cb.run{display:none}}
+</style>
+<script>
+/* =====================================================================
+   UJIAN CBT — layar siswa. Server: Api.call('apiCbt', [aksi, data]) di 49_Cbt.gs.
+   Kunci jawaban tidak pernah ada di sini. Pencegahan di browser hanya menyulitkan dan
+   mencatat; keputusan (kunci, waktu, nilai) selalu di server. Ingat aturan GAS: jangan
+   menulis dua garis miring atau garis miring-bintang di dalam string.
+   ===================================================================== */
+const Cbt = {
+  opts: {}, home: null, ex: null, mem: {},
+  EVENT_GAP: 4000, BLUR_MS: 3000,
+
+  root() { return Cbt.opts.root || $('#root'); },
+  tok(v) { if (v === undefined) return Cbt.mem.t || sess('cbt_t') || ''; Cbt.mem.t = v; sess('cbt_t', v || null); },
+  device() {
+    let d = Cbt.mem.d || store('cbt_dev');
+    if (!d || !/^[\w-]{16,64}$/.test(d)) {
+      const a = new Uint8Array(16); crypto.getRandomValues(a);
+      d = Array.from(a, x => x.toString(16).padStart(2, '0')).join('');
+      store('cbt_dev', d);
+    }
+    return Cbt.mem.d = d;
+  },
+  call(action, data) { return Api.call('apiCbt', [action, Object.assign({ device: Cbt.device() }, data || {})]); },
+  backBtn() { return Cbt.opts.back ? '<button type="button" class="cb-btn full" data-back style="margin-top:12px">' + icon('arrowLeft') + 'Kembali ke depan</button>' : ''; },
+  bindBack() { const b = Cbt.root().querySelector('[data-back]'); if (b) b.onclick = () => Cbt.opts.back(); },
+
+  async front(root, opts) {
+    Cbt.opts = Object.assign({ root: root }, opts || {});
+    if (window.Charts) Charts.destroyAll();
+    if (Cbt.tok()) {
+      root.innerHTML = '<div class="cb"><div class="cb-wrap">' + UI.skeleton(4) + '</div></div>';
+      return Cbt.loadHome();
+    }
+    Cbt.login();
+  },
+
+  login(msg) {
+    Cbt.root().innerHTML = `<div class="cb"><div class="cb-login"><h1>Ujian CBT</h1>
+      <p class="cb-note">Masuk dengan NIS dan PIN di kartu ujianmu.</p>
+      ${msg ? '<div class="cb-msg" role="alert">' + esc(msg) + '</div>' : ''}
+      <form class="cb-card" id="cb-form" autocomplete="off">
+        <div class="cb-f" style="margin-top:0"><label for="cb-nis">NIS</label><input class="cb-in" id="cb-nis" autocapitalize="none" autocomplete="off" required></div>
+        <div class="cb-f"><label for="cb-pin">PIN (6 angka)</label><input class="cb-in cb-code" id="cb-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></div>
+        <button class="cb-btn em full" type="submit" style="margin-top:16px">Masuk</button>
+        <p class="cb-note" style="margin-top:12px">Belum punya kartu atau lupa PIN? Minta ke wali kelas atau pengawas.</p>
+      </form>${Cbt.backBtn()}</div></div>`;
+    Cbt.bindBack();
+    const f = $('#cb-form');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const nis = $('#cb-nis').value.trim(), btn = f.querySelector('button'); btn.disabled = true; btn.textContent = 'Memeriksa…';
+      try {
+        const d = await Cbt.call('login', { nis: nis, pin: $('#cb-pin').value });
+        Cbt.tok(d.token); Cbt.home = d; Cbt.renderHome();
+      } catch (err) { Cbt.login(err.message); $('#cb-nis').value = nis; $('#cb-pin').focus(); }
+    };
+  },
+  logout() { Cbt.tok(''); Cbt.login(); },
+
+  async loadHome(msg) {
+    try { Cbt.home = await Cbt.call('home', { token: Cbt.tok() }); Cbt.renderHome(msg); }
+    catch (err) {
+      if (err.code === 'AUTH' || err.code === 'CLOSED') { Cbt.tok(''); return Cbt.login(err.message); }
+      Cbt.root().innerHTML = '<div class="cb"><div class="cb-login"><h1>Gagal memuat</h1><div class="cb-msg">' + esc(err.message) + '</div><button class="cb-btn em full" id="cb-retry" style="margin-top:12px">Coba lagi</button></div></div>';
+      $('#cb-retry').onclick = () => Cbt.loadHome();
+    }
+  },
+  renderHome(msg) {
+    const d = Cbt.home, ST = { SIAP: 'Mulai ujian', LANJUT: 'Lanjutkan ujian' };
+    Cbt.root().innerHTML = `<div class="cb"><div class="cb-wrap">
+      <h1>${esc(d.student.name)}</h1><p class="cb-note">Kelas ${esc(d.student.className)} · NIS ${esc(d.student.nis)} · ${esc(d.school)}</p>
+      ${msg ? '<div class="cb-msg" role="alert">' + esc(msg) + '</div>' : ''}
+      ${!d.exams.length ? '<div class="cb-card"><b>Belum ada ujian untuk kelasmu.</b><p class="cb-note">Bila seharusnya ada, tunggu guru membuka ujian lalu tekan Muat ulang.</p></div>' : d.exams.map((e, i) => `<div class="cb-card">
+        <b style="font-size:18px">${esc(e.title)}</b>
+        <p class="cb-note">${esc(e.subject)} · ${esc(fDate(e.date, true))}, ${esc(e.start)}–${esc(e.end)} · ${esc(e.duration)} menit · ${esc(e.count)} soal</p>
+        ${ST[e.state] ? '<button class="cb-btn em full" data-i="' + i + '" style="margin-top:12px">' + ST[e.state] + '</button>'
+          : '<p style="margin:10px 0 0;font-weight:700">' + (e.state === 'SELESAI' ? 'Sudah dikerjakan' + (e.score !== '' && e.score !== null ? ' · Nilai ' + esc(e.score) : '') : e.state === 'MENUNGGU' ? 'Dimulai pukul ' + esc(e.start) : 'Ujian sudah ditutup') + '</p>'}
+      </div>`).join('')}
+      <button class="cb-btn full" id="cb-re" style="margin-top:14px">${icon('refresh')}Muat ulang</button>
+      <button class="cb-btn full" id="cb-out" style="margin-top:10px">Keluar</button></div></div>`;
+    $$('[data-i]', Cbt.root()).forEach(b => b.onclick = () => Cbt.confirmStart(d.exams[+b.dataset.i]));
+    $('#cb-re').onclick = e => { e.currentTarget.disabled = true; Cbt.loadHome(); };
+    $('#cb-out').onclick = () => Cbt.logout();
+  },
+
+  confirmStart(e, msg) {
+    Cbt.root().innerHTML = `<div class="cb"><div class="cb-login"><h1>${esc(e.title)}</h1><p class="cb-note">${esc(e.subject)} · ${esc(e.duration)} menit</p>
+      ${msg ? '<div class="cb-msg" role="alert">' + esc(msg) + '</div>' : ''}
+      <form class="cb-card" id="cb-go" autocomplete="off"><b>Sebelum mulai</b>
+        <ul style="margin:8px 0 0;padding-left:20px;font-size:15px">
+          <li>Jangan pindah aplikasi, membuka tab lain, atau keluar dari layar penuh. Setiap kejadian tercatat di layar pengawas.</li>
+          ${e.maxViolations ? '<li>Setiap <b>' + esc(e.maxViolations) + ' pelanggaran</b>, ujianmu terkunci sampai dibuka pengawas.</li>' : ''}
+          <li>Matikan notifikasi dan pastikan baterai cukup.</li>
+          <li>Jawaban tersimpan sendiri. Bila internet putus, terus kerjakan.</li></ul>
+        ${e.needToken ? '<div class="cb-f"><label for="cb-code">Token ujian (dari pengawas)</label><input class="cb-in cb-code" id="cb-code" maxlength="6" autocapitalize="characters" autocomplete="off" required></div>' : ''}
+        <button class="cb-btn em full" type="submit" style="margin-top:16px">${e.state === 'LANJUT' ? 'Lanjutkan' : 'Mulai mengerjakan'}</button></form>
+      <button type="button" class="cb-btn full" id="cb-cancel" style="margin-top:12px">Batal</button></div></div>`;
+    $('#cb-cancel').onclick = () => Cbt.loadHome();
+    $('#cb-go').onsubmit = async ev => {
+      ev.preventDefault();
+      const btn = ev.target.querySelector('button'), code = $('#cb-code') ? $('#cb-code').value.trim().toUpperCase() : '';
+      btn.disabled = true; btn.textContent = 'Menyiapkan soal…';
+      const fs = Cbt.goFull();
+      try {
+        const d = await Cbt.call('start', { token: Cbt.tok(), examId: e.id, code: code, ua: navigator.userAgent });
+        await fs; Cbt.begin(d, e);
+      } catch (err) {
+        Cbt.leaveFull();
+        if (err.code === 'AUTH') { Cbt.tok(''); return Cbt.login(err.message); }
+        if (err.code === 'DONE') return Cbt.loadHome(err.message);
+        Cbt.confirmStart(Object.assign({}, e, { needToken: e.needToken || err.code === 'BAD_TOKEN' }), err.message);
+      }
+    };
+  },
+
+  /* ---------- Layar penuh ---------- */
+  fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; },
+  async goFull() {
+    const el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fn) return false;
+    // Sebagian browser tidak pernah menjawab permintaan ini: jangan sampai ujian macet menunggu.
+    try { await Promise.race([fn.call(el), new Promise(r => setTimeout(r, 1500))]); return !!Cbt.fsEl(); } catch (e) { return false; }
+  },
+  leaveFull() { try { if (Cbt.fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} },
+
+  /* ---------- Mulai ---------- */
+  key() { return 'cbt_a_' + Cbt.ex.d.attemptId; },
+  keep() { const x = Cbt.ex; store(Cbt.key(), JSON.stringify({ dirty: x.dirty, answers: x.answers, flags: x.flags, events: x.events, cur: x.cur })); },
+  begin(d, exam) {
+    let loc = null;
+    try { loc = JSON.parse(localStorage.getItem('sh_cbt_a_' + d.attemptId) || 'null'); } catch (e) {}
+    const x = Cbt.ex = { d: d, exam: exam, cur: 0, answers: loc && loc.dirty ? loc.answers : d.answers || {}, flags: (loc && loc.flags) || {}, events: (loc && loc.events) || [],
+      dirty: !!(loc && loc.dirty), rev: 0, status: d.status, violations: d.violations, end: performance.now() + d.remainingMs, hadFs: !!Cbt.fsEl(), lastEv: 0, imgs: {}, fails: 0, off: [], lastSync: performance.now() };
+    if (Array.isArray(x.answers)) x.answers = {};
+    if (loc) { x.cur = Math.min(loc.cur || 0, d.questions.length - 1); x.events.push({ k: 'MUAT_ULANG', i: Cbt.evId() }); }
+    Cbt.keep(); Cbt.guard(); Cbt.draw(); Cbt.cover();
+    x.tick = setInterval(Cbt.tick, 500);
+    x.nextSync = performance.now() + (loc ? 1500 : 30000 + Math.random() * 30000);
+  },
+  evId() { return Date.now().toString(36) + Math.random().toString(36).substr(2, 6); },
+
+  /* ---------- Penjaga ---------- */
+  on(t, ev, fn, o) { t.addEventListener(ev, fn, o); Cbt.ex.off.push(() => t.removeEventListener(ev, fn, o)); },
+  violate(k) {
+    const x = Cbt.ex;
+    if (!x || x.done || x.status !== 'BERJALAN') return;
+    const n = performance.now();
+    if (n - x.lastEv < Cbt.EVENT_GAP) return;
+    x.lastEv = n; x.events.push({ k: k, i: Cbt.evId() }); x.warn = true;
+    Cbt.keep(); Cbt.sync(); Cbt.cover();
+  },
+  note(k) {
+    const x = Cbt.ex, n = performance.now();
+    if (!x || (x.noteAt && n - x.noteAt < 15000)) return;
+    x.noteAt = n; x.events.push({ k: k, i: Cbt.evId() }); Cbt.keep();
+  },
+  guard() {
+    const x = Cbt.ex;
+    Cbt.on(document, 'visibilitychange', () => {
+      if (document.hidden) Cbt.violate('PINDAH_APLIKASI');
+      else { x.lastEv = performance.now(); Cbt.wake(); Cbt.sync(); Cbt.cover(); }
+    });
+    Cbt.on(window, 'blur', () => { clearTimeout(x.bt); Cbt.cover(true); x.bt = setTimeout(() => { if (!document.hasFocus()) Cbt.violate('KELUAR_FOKUS'); }, Cbt.BLUR_MS); });
+    Cbt.on(window, 'focus', () => { clearTimeout(x.bt); Cbt.cover(); });
+    const fsc = () => {
+      if (Cbt.fsEl()) { x.hadFs = true; Cbt.cover(); }
+      else if (x.hadFs) { Cbt.violate('KELUAR_LAYAR_PENUH'); Cbt.cover(); }
+    };
+    Cbt.on(document, 'fullscreenchange', fsc); Cbt.on(document, 'webkitfullscreenchange', fsc);
+    ['copy', 'cut', 'paste'].forEach(ev => Cbt.on(document, ev, e => { e.preventDefault(); Cbt.note('SALIN'); }));
+    ['contextmenu', 'dragstart', 'drop'].forEach(ev => Cbt.on(document, ev, e => e.preventDefault()));
+    Cbt.on(document, 'keydown', e => {
+      const k = String(e.key || '').toLowerCase();
+      if (((e.ctrlKey || e.metaKey) && 'cvxpsuafgjnt'.indexOf(k) >= 0 && k.length === 1) || k === 'f12' || k === 'f3' || k === 'f5' || k === 'contextmenu') { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    Cbt.on(document, 'keyup', e => { if (e.key === 'PrintScreen') Cbt.violate('TOMBOL_LAYAR'); });
+    Cbt.on(window, 'beforeunload', e => { e.preventDefault(); e.returnValue = ''; });
+    try { history.pushState({ cbt: 1 }, ''); } catch (e) {}
+    Cbt.on(window, 'popstate', () => { try { history.pushState({ cbt: 1 }, ''); } catch (e) {} UI.toast('Tombol kembali dimatikan selama ujian.', 'warn'); });
+    Cbt.on(window, 'online', () => Cbt.sync());
+    Cbt.wake();
+  },
+  async wake() { try { if (navigator.wakeLock && Cbt.ex) Cbt.ex.wl = await navigator.wakeLock.request('screen'); } catch (e) {} },
+  unguard() {
+    const x = Cbt.ex; if (!x) return;
+    clearInterval(x.tick); clearTimeout(x.bt); x.off.forEach(f => f()); x.off = [];
+    try { if (x.wl) x.wl.release(); } catch (e) {}
+    Cbt.leaveFull();
+  },
+
+  /* ---------- Penutup layar (terkunci, peringatan, layar penuh, kirim) ---------- */
+  cover(blurred) {
+    const x = Cbt.ex; if (!x || x.done) return;
+    const old = $('#cb-over'); if (old) old.remove();
+    let h = '', red = false, fn = null;
+    if (x.stop) { red = true; h = '<h2>Ujian berhenti di perangkat ini</h2><p>' + esc(x.stop) + '</p><button class="cb-btn" id="cb-ok">Kembali ke daftar ujian</button>'; fn = () => { Cbt.unguard(); Cbt.ex = null; Cbt.loadHome(); }; }
+    else if (x.sending) h = '<span class="spin"></span><h2>Mengirim jawaban…</h2><p>Jangan tutup halaman ini.' + (x.fails ? ' Koneksi bermasalah, dicoba lagi otomatis. Jawabanmu aman di perangkat ini.' : '') + '</p>';
+    else if (x.status === 'TERKUNCI') { red = true; h = '<h2>Ujianmu terkunci</h2><p>Tercatat ' + esc(x.violations) + ' pelanggaran. Angkat tangan dan minta pengawas membuka kunci. Jawabanmu sudah tersimpan dan waktu tetap berjalan.</p>'; }
+    else if (x.warn) { red = true; h = '<h2>Kamu keluar dari layar ujian</h2><p>Kejadian ini tercatat dan terlihat oleh pengawas.' + (x.d.maxViolations ? ' Ujian terkunci setiap ' + esc(x.d.maxViolations) + ' pelanggaran.' : '') + '</p><button class="cb-btn" id="cb-ok">Kembali mengerjakan</button>'; fn = async () => { x.warn = false; if (x.hadFs && !Cbt.fsEl()) await Cbt.goFull(); Cbt.cover(); }; }
+    else if (x.hadFs && !Cbt.fsEl()) { h = '<h2>Kembali ke layar penuh</h2><p>Soal tampil lagi setelah layar penuh.</p><button class="cb-btn" id="cb-ok">Layar penuh</button>'; fn = async () => { if (!(await Cbt.goFull())) x.hadFs = false; Cbt.cover(); }; }
+    else if (blurred && !document.hasFocus()) h = '<h2>Ketuk layar untuk melanjutkan</h2>';
+    if (!h) return;
+    const el = document.createElement('div'); el.id = 'cb-over'; el.className = 'cb-over' + (red ? ' red' : ''); el.setAttribute('role', 'alertdialog'); el.innerHTML = h;
+    Cbt.root().querySelector('.cb').appendChild(el);
+    if (fn) $('#cb-ok').onclick = fn;
+    if (blurred && !fn) el.onclick = () => { window.focus(); Cbt.cover(); };
+  },
+
+  /* ---------- Waktu & simpan ---------- */
+  tick() {
+    const x = Cbt.ex; if (!x || x.done) return;
+    const left = Math.max(0, x.end - performance.now()), el = $('#cb-time'), s = Math.ceil(left / 1000);
+    if (el) {
+      el.textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      el.classList.toggle('low', s <= 300);
+    }
+    if (left <= 0 && !x.sending && !x.auto) { x.auto = true; x.sending = true; Cbt.cover(); setTimeout(() => { if (Cbt.ex === x) Cbt.sync(); }, Math.random() * 8000); }
+    if (performance.now() >= x.nextSync && !(x.auto && !x.fails)) Cbt.sync();
+  },
+  touch() { const x = Cbt.ex; x.dirty = true; x.rev++; Cbt.keep(); Cbt.saveState(); },
+  saveState() {
+    const x = Cbt.ex, el = $('#cb-save'); if (!el) return;
+    el.className = 'cb-st' + (x.fails ? ' off' : '');
+    el.textContent = x.fails ? 'Internet terputus, jawaban aman di perangkat' : x.dirty ? 'Menyimpan otomatis…' : 'Semua jawaban tersimpan';
+  },
+  async sync() {
+    const x = Cbt.ex; if (!x || x.done || x.stop) return;
+    if (x.busy) { x.again = true; return; }
+    x.busy = true;
+    const rev = x.rev, evs = x.events.slice(0, 20), p = { at: x.d.at, events: evs };
+    if (x.dirty || x.sending) p.answers = x.answers;
+    if (x.sending) p.submit = true;
+    let retry = 0;
+    try {
+      const r = await Cbt.call('sync', p);
+      if (Cbt.ex !== x) return;
+      const was = x.status, hadFail = x.fails;
+      x.fails = 0; x.status = r.status; x.violations = r.violations; x.end = performance.now() + r.remainingMs;
+      x.events = x.events.filter(e => !evs.some(y => y.i === e.i));
+      if (p.answers && rev === x.rev && was === 'BERJALAN') x.dirty = false;
+      Cbt.keep();
+      if (r.status === 'SELESAI') return Cbt.finish(r);
+      if (x.auto && r.remainingMs > 5000) { x.auto = false; x.sending = false; }
+      if (x.sending && r.status === 'TERKUNCI' && !x.auto) x.sending = false;
+      if (x.sending) retry = 3000;
+      if (was !== r.status || hadFail || !x.sending) Cbt.cover(!document.hasFocus() && !document.hidden);
+      Cbt.saveState();
+    } catch (err) {
+      if (Cbt.ex !== x) return;
+      if (['AUTH', 'DEVICE', 'NOT_FOUND', 'CLOSED'].indexOf(err.code) >= 0) { x.stop = err.message; Cbt.cover(); return; }
+      if (err.code === 'VALIDATION') { UI.err(err); x.sending = false; }
+      x.fails++; retry = Math.min(45000, 4000 * Math.pow(2, Math.min(4, x.fails - 1))) * (0.7 + Math.random() * 0.6);
+      Cbt.saveState(); if (x.sending) Cbt.cover();
+    } finally {
+      x.busy = false;
+      x.nextSync = performance.now() + (retry || (x.status === 'TERKUNCI' ? 10000 + Math.random() * 4000 : 60000 + Math.random() * 15000));
+      if (x.again) { x.again = false; if (!retry && Cbt.ex === x) x.nextSync = performance.now() + 800; }
+    }
+  },
+  finish(r) {
+    const x = Cbt.ex; x.done = true; Cbt.unguard();
+    try { localStorage.removeItem('sh_' + Cbt.key()); } catch (e) {}
+    const title = x.d.title; Cbt.ex = null;
+    Cbt.root().innerHTML = '<div class="cb"><div class="cb-login" style="text-align:center"><h1>Ujian selesai</h1><p class="cb-note">Jawaban ' + esc(title) + ' sudah diterima sekolah.</p>' +
+      (r.showScore ? '<div class="cb-card"><p class="cb-note">' + (r.score !== '' && r.score !== null ? 'Nilaimu' : 'Nilai') + '</p><div style="font-size:' + (r.score !== '' && r.score !== null ? '48px' : '18px') + ';font-weight:800">' + (r.score !== '' && r.score !== null ? esc(r.score) : 'Menunggu koreksi uraian oleh guru') + '</div></div>' : '') +
+      '<button class="cb-btn em full" id="cb-home" style="margin-top:16px">Daftar ujian</button><button class="cb-btn full" id="cb-out" style="margin-top:10px">Keluar</button></div></div>';
+    $('#cb-home').onclick = () => Cbt.loadHome(); $('#cb-out').onclick = () => Cbt.logout();
+  },
+
+  /* ---------- Soal ---------- */
+  isDone(q) {
+    const a = Cbt.ex.answers[q.n];
+    if (a === undefined || a === null || a === '') return false;
+    if (q.b === 'MJ') return q.p.every(p => a[p.k]);
+    return Array.isArray(a) ? a.length > 0 : String(a).trim() !== '';
+  },
+  rich(t) {
+    let out = '', rows = [];
+    const flush = () => { if (rows.length) out += '<table>' + rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>'; rows = []; };
+    String(t || '').split('\n').forEach(l => {
+      if (/^\s*\|.*\|\s*$/.test(l)) { if (!/^[\s|:-]+$/.test(l)) rows.push(l.trim().slice(1, -1).split('|').map(c => c.trim())); }
+      else { flush(); out += esc(l) + '\n'; }
+    });
+    flush(); return out.replace(/\n$/, '');
+  },
+  draw() {
+    const x = Cbt.ex, qs = x.d.questions, q = qs[x.cur], a = x.answers[q.n], L26 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let body = '';
+    if (q.b === 'PG' || q.b === 'PGK') {
+      const sel = k => q.b === 'PG' ? a === k : Array.isArray(a) && a.indexOf(k) >= 0;
+      body = (q.b === 'PGK' ? '<p class="cb-note" style="margin-top:8px">Jawaban benar bisa lebih dari satu.</p>' : '') +
+        q.o.map((o, i) => '<button type="button" class="cb-opt ' + (q.b === 'PGK' ? 'multi' : '') + '" data-k="' + esc(o.k) + '" aria-pressed="' + sel(o.k) + '"><b>' + L26[i] + '</b><span>' + esc(o.t) + '</span></button>').join('');
+    } else if (q.b === 'BS') {
+      body = [['BENAR', 'Benar'], ['SALAH', 'Salah']].map(o => '<button type="button" class="cb-opt" data-k="' + o[0] + '" aria-pressed="' + (a === o[0]) + '"><b>' + o[1][0] + '</b><span>' + o[1] + '</span></button>').join('');
+    } else if (q.b === 'MJ') {
+      body = q.p.map(p => '<div class="cb-pair"><p>' + esc(p.t) + '</p><select class="cb-in" data-p="' + esc(p.k) + '" aria-label="Pasangan ' + esc(p.t) + '"><option value="">— pilih pasangan —</option>' +
+        q.o.map(o => '<option value="' + esc(o.k) + '"' + ((a || {})[p.k] === o.k ? ' selected' : '') + '>' + esc(o.t) + '</option>').join('') + '</select></div>').join('');
+    } else if (q.b === 'ISIAN') body = '<input class="cb-in" id="cb-txt" style="margin-top:12px" maxlength="200" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Tulis jawaban singkat" value="' + esc(a || '') + '">';
+    else body = '<textarea class="cb-in" id="cb-txt" style="margin-top:12px" maxlength="3000" autocomplete="off" spellcheck="false" placeholder="Tulis jawabanmu">' + esc(a || '') + '</textarea>';
+    const mark = esc(x.d.student.name) + ' · ' + esc(x.d.student.nis), last = x.cur === qs.length - 1;
+    Cbt.root().innerHTML = `<div class="cb run"><div class="cb-top"><div><div style="flex:1;min-width:0"><div style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.d.title)}</div><div id="cb-save" class="cb-st" aria-live="polite"></div></div><div class="cb-time" id="cb-time"></div></div></div>
+      <div class="cb-wm" aria-hidden="true">${('<i>' + mark + '</i>').repeat(12)}</div>
+      <div class="cb-wrap"><div class="cb-card" style="margin-top:0">
+        <p class="cb-note" style="margin-bottom:8px;font-weight:700">Soal ${x.cur + 1} dari ${qs.length}</p>
+        ${q.s ? '<div class="cb-stim">' + Cbt.rich(q.s) + '</div>' : ''}${q.img ? '<div id="cb-img"><p class="cb-note">Memuat gambar…</p></div>' : ''}
+        <div class="cb-q">${esc(q.q)}</div>${body}</div>
+        <div class="cb-nav"><button class="cb-btn" id="cb-prev" ${x.cur ? '' : 'disabled'}>Sebelumnya</button>
+          <button class="cb-btn ${x.flags[q.n] ? 'warn' : ''}" id="cb-flag" aria-pressed="${!!x.flags[q.n]}">Ragu-ragu</button>
+          <button class="cb-btn em" id="cb-next">${last ? 'Selesai' : 'Berikutnya'}</button></div>
+        <div class="cb-card"><p class="cb-note" style="margin-bottom:10px">Hijau = terjawab, kuning = ragu-ragu</p><div class="cb-grid" id="cb-grid"></div>
+          ${last ? '' : '<button class="cb-btn full" id="cb-end" style="margin-top:14px">Selesai &amp; kumpulkan</button>'}</div></div></div>`;
+    Cbt.grid(); Cbt.saveState(); Cbt.tick();
+    const R = Cbt.root(), set = v => { x.answers[q.n] = v; Cbt.touch(); Cbt.grid(); };
+    $$('[data-k]', R).forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (q.b === 'PGK') { const c = Array.isArray(x.answers[q.n]) ? x.answers[q.n].slice() : [], i = c.indexOf(k); i >= 0 ? c.splice(i, 1) : c.push(k); set(c); b.setAttribute('aria-pressed', i < 0); }
+      else { set(k); $$('[data-k]', R).forEach(y => y.setAttribute('aria-pressed', y === b)); }
+    });
+    $$('[data-p]', R).forEach(s => s.onchange = () => { const m = Object.assign({}, x.answers[q.n]); if (s.value) m[s.dataset.p] = s.value; else delete m[s.dataset.p]; set(m); });
+    const t = $('#cb-txt'); if (t) t.oninput = debounce(() => { if (Cbt.ex === x && x.answers[q.n] !== t.value) set(t.value); }, 250);
+    const go = i => { if (t && (t.value || x.answers[q.n]) && x.answers[q.n] !== t.value) set(t.value); x.cur = i; Cbt.keep(); Cbt.draw(); Cbt.cover(); window.scrollTo(0, 0); };
+    Cbt.go = go;
+    $('#cb-prev').onclick = () => go(x.cur - 1);
+    $('#cb-next').onclick = () => last ? (go(x.cur), Cbt.askEnd()) : go(x.cur + 1);
+    $('#cb-flag').onclick = e => { x.flags[q.n] = !x.flags[q.n]; e.currentTarget.classList.toggle('warn', x.flags[q.n]); e.currentTarget.setAttribute('aria-pressed', x.flags[q.n]); Cbt.keep(); Cbt.grid(); };
+    if ($('#cb-end')) $('#cb-end').onclick = () => { go(x.cur); Cbt.askEnd(); };
+    if (q.img) Cbt.image(q);
+  },
+  grid() {
+    const x = Cbt.ex, g = $('#cb-grid'); if (!g) return;
+    g.innerHTML = x.d.questions.map((q, i) => '<button type="button" class="cb-no ' + (x.flags[q.n] ? 'flag' : Cbt.isDone(q) ? 'done' : '') + (i === x.cur ? ' cur' : '') + '" data-go="' + i + '">' + (i + 1) + '</button>').join('');
+    $$('[data-go]', g).forEach(b => b.onclick = () => Cbt.go(+b.dataset.go));
+  },
+  async image(q) {
+    const x = Cbt.ex;
+    try {
+      if (!x.imgs[q.n]) x.imgs[q.n] = (await Cbt.call('image', { at: x.d.at, n: q.n })).dataUrl;
+      const el = $('#cb-img');
+      if (Cbt.ex === x && x.d.questions[x.cur] === q && el) el.innerHTML = x.imgs[q.n] ? '<img class="cb-img" alt="Gambar soal" draggable="false" src="' + x.imgs[q.n] + '">' : '';
+    } catch (e) {
+      const el = $('#cb-img');
+      if (el && Cbt.ex === x && x.d.questions[x.cur] === q) { el.innerHTML = '<button class="cb-btn" id="cb-imgre">Gambar gagal dimuat, coba lagi</button>'; $('#cb-imgre').onclick = () => Cbt.image(q); }
+    }
+  },
+  askEnd() {
+    const x = Cbt.ex, empty = x.d.questions.filter(q => !Cbt.isDone(q)).length, doubt = x.d.questions.filter(q => x.flags[q.n]).length;
+    const el = document.createElement('div'); el.className = 'cb-over'; el.id = 'cb-ask';
+    el.innerHTML = '<h2>Kumpulkan jawaban?</h2><p>' + (empty ? '<b>' + empty + ' soal belum dijawab.</b> ' : 'Semua soal sudah dijawab. ') + (doubt ? doubt + ' soal masih ragu-ragu. ' : '') + 'Setelah dikumpulkan, jawaban tidak bisa diubah.</p><button class="cb-btn" id="cb-no">Periksa lagi</button><button class="cb-btn em" id="cb-yes">Ya, kumpulkan</button>';
+    Cbt.root().querySelector('.cb').appendChild(el);
+    $('#cb-no').onclick = () => el.remove();
+    $('#cb-yes').onclick = () => { el.remove(); x.sending = true; Cbt.cover(); Cbt.sync(); };
+  }
+};
+</script>
+
+  <script>
+/* ===================== Ujian CBT — layar guru & pengawas (49_Cbt.gs) ===================== */
+const CbtAdmin = {
+  d: null, mon: null, timer: null, filter: '',
+  KIND: { UH: 'Ulangan Harian', STS: 'STS', SAS: 'SAS', SAT: 'SAT', LATIHAN: 'Latihan (tanpa nilai rapor)' },
+  ST: { DRAF: ['', 'Draf'], BUKA: ['green', 'Sedang dibuka'], SELESAI: ['blue', 'Selesai'] },
+  AT: { BELUM: ['', 'Belum mulai'], BERJALAN: ['green', 'Mengerjakan'], TERKUNCI: ['red', 'Terkunci'], HABIS: ['yellow', 'Waktu habis'], SELESAI: ['blue', 'Selesai'] },
+  EV: { PINDAH_APLIKASI: 'pindah aplikasi/tab', KELUAR_FOKUS: 'layar ujian ditinggalkan', KELUAR_LAYAR_PENUH: 'keluar layar penuh', TOMBOL_LAYAR: 'tombol tangkap layar', MUAT_ULANG: 'halaman dibuka ulang', SALIN: 'mencoba salin/tempel' },
+
+  async run(fn, okMsg) { try { const r = await fn(); if (okMsg) UI.toast(okMsg, 'ok'); return r === undefined ? true : r; } catch (err) { UI.err(err); return null; } },
+
+  /* ---------- Daftar ---------- */
+  async render(view) {
+    view.innerHTML = UI.skeleton(6);
+    try { CbtAdmin.d = await rpc('cbt.list'); } catch (err) { view.innerHTML = UI.empty('Gagal memuat', err.message, 'alert'); return; }
+    const d = CbtAdmin.d;
+    view.innerHTML = `<div class="page-head"><div><h2>Ujian CBT</h2><p>Siswa ujian dari HP atau komputer lab. Soal diambil dari paket SISOAL, dikoreksi otomatis.</p></div>
+      <div class="row wrap">${d.canCards ? '<button class="btn" id="ca-cards">' + icon('key') + 'Kartu PIN siswa</button>' : ''}${d.canCreate ? '<button class="btn primary" id="ca-new">' + icon('plus') + 'Buat ujian</button>' : ''}</div></div>
+      ${d.enabled ? '' : '<div class="card card-pad" style="margin-bottom:14px"><b>Ujian CBT dimatikan.</b> <span class="small">Siswa belum bisa masuk sampai Administrator menyalakan CBT_ENABLED di Pengaturan.</span></div>'}
+      ${!d.rows.length ? '<div class="card">' + UI.empty('Belum ada ujian', d.canCreate ? 'Siapkan paket di SISOAL dulu, lalu tekan Buat ujian. Bagikan juga kartu PIN ke siswa.' : 'Ujian yang Anda awasi akan tampil di sini.', 'clipboard') + '</div>' : `<div class="stack">${d.rows.map(e => `
+        <div class="card card-pad"><div class="row wrap between"><div class="grow" style="min-width:220px"><div class="row wrap" style="gap:8px"><b style="font-size:15px">${esc(e.title)}</b><span class="badge ${CbtAdmin.ST[e.status][0]}">${CbtAdmin.ST[e.status][1]}</span></div>
+          <div class="small muted">${esc(e.subjectName)} · ${esc(e.classNames.join(', '))} · ${fDate(e.date, true)}, ${esc(e.startTime)}–${esc(e.endTime)} · ${esc(e.durationMin)} menit${e.proctorName ? ' · Pengawas: ' + esc(e.proctorName) : ''}${e.ownerName ? ' · Guru: ' + esc(e.ownerName) : ''}</div></div>
+          <div class="row wrap" style="gap:6px">${CbtAdmin.buttons(e)}</div></div></div>`).join('')}</div>`}`;
+    if ($('#ca-new')) $('#ca-new').onclick = () => CbtAdmin.form();
+    if ($('#ca-cards')) $('#ca-cards').onclick = () => CbtAdmin.cards();
+    $$('[data-op]', view).forEach(b => b.onclick = () => CbtAdmin.op(b, d.rows.find(e => e.id === b.dataset.id)));
+  },
+  buttons(e) {
+    const b = (op, label, cls) => '<button class="btn sm ' + (cls || '') + '" data-op="' + op + '" data-id="' + esc(e.id) + '">' + label + '</button>';
+    let h = '';
+    if (e.status === 'DRAF') h = e.canManage ? b('open', 'Buka ujian', 'primary') + b('edit', 'Ubah') + b('del', 'Hapus', 'ghost') : '';
+    else if (e.status === 'BUKA') h = '<a class="btn sm primary" href="#/cbt/' + esc(e.id) + '">' + (e.canProctor ? 'Awasi' : 'Lihat') + '</a>' + (e.canManage ? b('edit', 'Ubah jadwal') : '');
+    else h = '<a class="btn sm primary" href="#/cbt/' + esc(e.id) + '">Hasil</a>' + (e.canManage ? b('reopen', 'Ujian susulan') : '');
+    return h;
+  },
+  async op(btn, e) {
+    const op = btn.dataset.op;
+    if (op === 'edit') return CbtAdmin.form(e);
+    if (op === 'reopen') return CbtAdmin.form(e, true);
+    if (op === 'del') { if (await UI.confirm('Hapus ujian?', e.title + ' akan dihapus.', 'Hapus', true) && await CbtAdmin.run(() => rpc('cbt.delete', { id: e.id }), 'Ujian dihapus.')) App.route(true); return; }
+    if (op === 'open') {
+      if (!(await UI.confirm('Buka ujian ini?', 'Soal disalin dari paket dan token dibuat. Siswa baru bisa mulai pada ' + fDate(e.date, true) + ' pukul ' + e.startTime + '.', 'Buka ujian'))) return;
+      await UI.busy(btn, async () => { if (await CbtAdmin.run(() => rpc('cbt.open', { id: e.id }), 'Ujian dibuka.')) location.hash = '#/cbt/' + e.id; });
+    }
+  },
+
+  /* ---------- Formulir ---------- */
+  async form(e, reopen) {
+    const isNew = !e, locked = e && e.status !== 'DRAF';
+    let o = { pakets: [], pairs: [] };
+    if (!locked) { o = await CbtAdmin.run(() => rpc('cbt.options')); if (!o) return; }
+    if (isNew && !o.pakets.length) return UI.toast('Belum ada paket soal. Buat dulu di menu SISOAL.', 'warn');
+    e = e || { kind: 'UH', date: today(), startTime: '07:30', endTime: '09:30', durationMin: 60, maxViolations: 3, shuffleQ: true, shuffleO: true, showScore: false, classIds: [] };
+    const sw = (k, l) => '<label class="switch"><input type="checkbox" name="' + k + '"' + (e[k] ? ' checked' : '') + '>' + l + '</label>';
+    if (!locked && e.paketId && !o.pakets.some(p => p.id === e.paketId)) o.pakets.unshift({ id: e.paketId, title: 'Paket saat ini', subjectId: e.subjectId, subjectName: e.subjectName, items: '', duration: e.durationMin });
+    const m = UI.modal({ title: reopen ? 'Buka ujian susulan' : isNew ? 'Buat ujian CBT' : 'Ubah ujian', sticky: true, body: `<form class="form-grid" id="ca-f">
+      ${reopen ? '<p class="small full" style="margin:0">Siswa yang belum ikut bisa mengerjakan pada jadwal baru ini. Yang sudah selesai tidak berubah.</p>' : ''}
+      ${locked ? '' : `<div class="field full"><label>Paket soal</label><select class="input" name="paketId">${o.pakets.map(p => '<option value="' + esc(p.id) + '"' + (p.id === e.paketId ? ' selected' : '') + '>' + esc(p.title) + ' — ' + esc(p.subjectName) + (p.items === '' ? '' : ' (' + esc(p.items) + ' soal' + (p.approved ? '' : ', belum disetujui') + ')') + '</option>').join('')}</select></div>
+      <div class="field"><label>Judul ujian</label><input class="input" name="title" maxlength="120" value="${esc(e.title || '')}"></div>
+      <div class="field"><label>Jenis</label><select class="input" name="kind">${Object.keys(CbtAdmin.KIND).map(k => '<option value="' + k + '"' + (k === e.kind ? ' selected' : '') + '>' + CbtAdmin.KIND[k] + '</option>').join('')}</select></div>
+      <div class="field full"><label>Kelas</label><div id="ca-cls" class="row wrap" style="gap:6px 18px"></div></div>`}
+      <div class="field"><label>Tanggal</label><input class="input" type="date" name="date" value="${esc(reopen ? today() : e.date)}"></div>
+      <div class="field"><label>Lama mengerjakan (menit)</label><input class="input" type="number" min="5" max="240" name="durationMin" value="${esc(e.durationMin)}"></div>
+      <div class="field"><label>Jam mulai</label><input class="input" type="time" name="startTime" value="${esc(e.startTime)}"></div>
+      <div class="field"><label>Jam selesai</label><input class="input" type="time" name="endTime" value="${esc(e.endTime)}"></div>
+      <div class="field"><label>Kunci otomatis setiap … pelanggaran (0 = tidak)</label><input class="input" type="number" min="0" max="20" name="maxViolations" value="${esc(e.maxViolations)}"></div>
+      <div class="field"><label>Pengawas lain (opsional)</label><select class="input" name="proctorUserId">${L.options('users', e.proctorUserId)}</select></div>
+      <div class="field full"><label>Perangkat siswa</label><select class="input" name="lockMode"><option value="">HP atau komputer</option><option value="SEB"${e.lockMode === 'SEB' ? ' selected' : ''}>Hanya Safe Exam Browser (lab komputer)</option></select></div>
+      <div class="full stack" style="gap:8px">${locked ? '' : sw('shuffleQ', 'Acak urutan soal') + sw('shuffleO', 'Acak pilihan jawaban')}${sw('showScore', 'Siswa langsung melihat nilai')}</div></form>`,
+      footer: '<button class="btn" data-c>Batal</button><button class="btn primary" data-s>' + (reopen ? 'Simpan & buka' : 'Simpan') + '</button>' });
+    const f = m.querySelector('#ca-f'), el = n => f.elements[n];
+    m.querySelector('[data-c]').onclick = () => m.close();
+    f.onsubmit = ev => ev.preventDefault();
+    if (!locked) {
+      const cls = () => {
+        const p = o.pakets.find(x => x.id === el('paketId').value), list = o.pairs.filter(x => x.subjectId === p.subjectId);
+        m.querySelector('#ca-cls').innerHTML = list.length ? list.map(x => '<label class="switch" style="font-weight:500"><input type="checkbox" data-cls value="' + esc(x.classId) + '"' + ((e.classIds || []).indexOf(x.classId) >= 0 ? ' checked' : '') + '>' + esc(x.className) + '</label>').join('') : '<span class="small muted">Tidak ada kelas Anda dengan mata pelajaran ini di Jadwal Pelajaran.</span>';
+        return p;
+      };
+      cls();
+      if (isNew) { const p0 = o.pakets[0]; el('title').value = p0.title; el('durationMin').value = p0.duration; }
+      el('paketId').onchange = () => { const p = cls(); if (isNew) { el('title').value = p.title; el('durationMin').value = p.duration; } };
+    }
+    m.querySelector('[data-s]').onclick = ev => UI.busy(ev.currentTarget, async () => {
+      const data = { id: e.id };
+      ['paketId', 'title', 'kind', 'date', 'durationMin', 'startTime', 'endTime', 'maxViolations', 'proctorUserId', 'lockMode'].forEach(k => { if (el(k)) data[k] = el(k).value; });
+      ['shuffleQ', 'shuffleO', 'showScore'].forEach(k => { if (el(k)) data[k] = el(k).checked; });
+      data.classIds = $$('[data-cls]:checked', m).map(x => x.value);
+      const r = await CbtAdmin.run(async () => { const s = await rpc('cbt.save', { data: data }); if (reopen) await rpc('cbt.open', { id: e.id }); return s; }, reopen ? 'Ujian susulan dibuka.' : 'Ujian disimpan.');
+      if (!r) return;
+      m.close();
+      if (reopen) location.hash = '#/cbt/' + e.id; else App.route(true);
+    });
+  },
+
+  /* ---------- Awasi / hasil ---------- */
+  async detail(view, id) {
+    view.innerHTML = UI.skeleton(6);
+    let d; try { d = await rpc('cbt.monitor', { id: id }); } catch (err) { view.innerHTML = UI.empty('Gagal memuat', err.message, 'alert', '<a class="btn" href="#/cbt">Kembali</a>'); return; }
+    if (d.exam.status === 'DRAF') { location.hash = '#/cbt'; return; }
+    if (d.exam.status === 'SELESAI') return CbtAdmin.results(view, id);
+    CbtAdmin.filter = '';
+    view.innerHTML = '<div id="cm-head"></div><div id="cm-list"></div>';
+    CbtAdmin.drawMon(d);
+    clearInterval(CbtAdmin.timer);
+    CbtAdmin.timer = setInterval(() => {
+      if (!$('#cm-list') || App.state.route !== 'cbt/' + id) { clearInterval(CbtAdmin.timer); return; }
+      if (!document.hidden && !$('.modal')) CbtAdmin.reload(id);
+    }, 20000);
+  },
+  async reload(id, loud) {
+    if (CbtAdmin.loading) return; CbtAdmin.loading = true;
+    try { const d = await rpc('cbt.monitor', { id: id }); if ($('#cm-list') && App.state.route === 'cbt/' + id) d.exam.status === 'BUKA' ? CbtAdmin.drawMon(d) : App.route(true); } catch (err) { if (loud) UI.err(err); }
+    CbtAdmin.loading = false;
+  },
+  drawMon(d) {
+    CbtAdmin.mon = d;
+    const e = d.exam, n = k => d.rows.filter(r => r.status === k).length, noPin = d.rows.filter(r => !r.pin).length;
+    $('#cm-head').innerHTML = `<div class="page-head"><div><h2>${esc(e.title)}</h2><p>${esc(e.subjectName)} · ${esc(e.classNames.join(', '))} · ${fDate(e.date, true)}, ${esc(e.startTime)}–${esc(e.endTime)} · ${esc(e.durationMin)} menit</p></div><a class="btn" href="#/cbt">${icon('arrowLeft')}Daftar ujian</a></div>
+      <div class="card card-pad" style="margin-bottom:14px"><div class="row wrap between">
+        ${e.canProctor ? '<div><div class="small muted">Token ujian (tulis di papan)</div><div style="font-size:34px;font-weight:800;letter-spacing:.2em">' + esc(e.token) + '</div></div>' : '<div></div>'}
+        <div class="row wrap" style="gap:6px"><button class="btn" id="cm-re">${icon('refresh')}Segarkan</button>${e.canProctor ? '<button class="btn" id="cm-tok">Ganti token</button>' : ''}${e.canManage && n('BELUM') === d.rows.length ? '<button class="btn" id="cm-draft">Kembalikan ke draf</button>' : ''}${e.canProctor ? '<button class="btn danger" id="cm-close">Tutup ujian</button>' : ''}</div></div>
+        ${noPin ? '<p class="small" style="margin:10px 0 0;color:var(--red)"><b>' + noPin + ' siswa belum punya PIN ujian.</b> Buat lewat Daftar ujian → Kartu PIN siswa.</p>' : ''}
+        <p class="tiny faint" style="margin:10px 0 0">Diperbarui otomatis tiap 20 detik · terakhir ${fTime(d.now)}</p></div>
+      <div class="seg" style="margin-bottom:12px;flex-wrap:wrap">${[['', 'Semua', d.rows.length]].concat(Object.keys(CbtAdmin.AT).map(k => [k, CbtAdmin.AT[k][1], n(k)])).filter(x => !x[0] || x[2]).map(x => '<button data-fl="' + x[0] + '" class="' + (CbtAdmin.filter === x[0] ? 'active' : '') + '">' + x[1] + ' ' + x[2] + '</button>').join('')}</div>`;
+    const rows = d.rows.filter(r => !CbtAdmin.filter || r.status === CbtAdmin.filter).sort((a, b) => (b.status === 'TERKUNCI') - (a.status === 'TERKUNCI'));
+    $('#cm-list').innerHTML = '<div class="card"><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Siswa</th><th>Status</th><th>Terjawab</th><th>Sisa waktu</th><th>Pelanggaran</th><th></th></tr></thead><tbody>' + rows.map(r => {
+      const st = CbtAdmin.AT[r.status], run = r.status === 'BERJALAN' || r.status === 'TERKUNCI' || r.status === 'HABIS';
+      return `<tr><td class="primary-cell" data-label="Siswa"><b>${esc(r.name)}</b><div class="tiny muted">${esc(r.className)} · NIS ${esc(r.nis || '—')}</div></td>
+        <td data-label="Status"><span class="badge ${st[0]}">${st[1]}</span>${run && !r.online ? ' <span class="badge yellow">Tidak terhubung</span>' : ''}</td>
+        <td data-label="Terjawab">${r.status === 'BELUM' ? '—' : r.answered + ' / ' + e.itemCount}</td><td data-label="Sisa waktu">${run ? r.left + ' menit' : '—'}</td>
+        <td data-label="Pelanggaran">${r.violations ? '<b style="color:var(--red)">' + r.violations + '</b>' : '—'}${r.log.length ? '<div class="tiny muted">' + r.log.slice(-2).map(x => esc(x.t) + ' ' + esc(CbtAdmin.EV[x.k] || x.k)).join('<br>') + '</div>' : ''}</td>
+        <td data-label="">${e.canProctor ? '<div class="row" style="gap:6px;justify-content:flex-end">' + (r.status === 'TERKUNCI' ? '<button class="btn sm primary" data-un="' + esc(r.id) + '">Buka kunci</button>' : '') + '<button class="btn sm" data-ac="' + esc(r.id) + '">Tindakan</button></div>' : ''}</td></tr>`;
+    }).join('') + '</tbody></table></div></div>';
+    const again = () => CbtAdmin.reload(e.id, true), on = (s, fn) => { const b = $(s); if (b) b.onclick = () => UI.busy(b, fn); };
+    on('#cm-re', again);
+    on('#cm-tok', async () => { if (await CbtAdmin.run(() => rpc('cbt.newToken', { id: e.id }), 'Token diganti. Siswa yang sudah mulai tidak terganggu.')) await again(); });
+    on('#cm-draft', async () => { if (await CbtAdmin.run(() => rpc('cbt.toDraft', { id: e.id }), 'Ujian kembali menjadi draf.')) location.hash = '#/cbt'; });
+    on('#cm-close', async () => {
+      const r = n('BERJALAN') + n('TERKUNCI') + n('HABIS');
+      if (!(await UI.confirm('Tutup ujian?', r ? r + ' siswa belum mengumpulkan. Jawaban terakhir yang tersimpan akan dinilai.' : 'Siswa tidak bisa mengerjakan lagi.', 'Tutup ujian', true))) return;
+      if (await CbtAdmin.run(() => rpc('cbt.close', { id: e.id }), 'Ujian ditutup.')) App.route(true);
+    });
+    $$('[data-fl]').forEach(b => b.onclick = () => { CbtAdmin.filter = b.dataset.fl; CbtAdmin.drawMon(CbtAdmin.mon); });
+    $$('[data-un]').forEach(b => b.onclick = () => UI.busy(b, async () => { if (await CbtAdmin.run(() => rpc('cbt.act', { id: e.id, attemptId: b.dataset.un, op: 'unlock' }), 'Kunci dibuka.')) await again(); }));
+    $$('[data-ac]').forEach(b => b.onclick = () => CbtAdmin.actions(e, d.rows.find(r => r.id === b.dataset.ac)));
+  },
+  actions(e, r) {
+    const run = r.status === 'BERJALAN' || r.status === 'TERKUNCI' || r.status === 'HABIS';
+    const list = [
+      r.status === 'TERKUNCI' ? ['unlock', 'Buka kunci', ''] : r.status === 'BERJALAN' ? ['lock', 'Kunci ujian siswa ini', ''] : null,
+      run ? ['device', 'Ganti perangkat', 'HP rusak/pindah komputer. Siswa masuk lagi dengan token.'] : null,
+      run ? ['time', 'Tambah 10 menit', ''] : null,
+      run ? ['finish', 'Kumpulkan paksa', 'Jawaban terakhir yang tersimpan dinilai.'] : null,
+      r.status === 'SELESAI' ? ['reopen', 'Buka lagi 10 menit', 'Untuk siswa yang tidak sengaja mengumpulkan.'] : null,
+      ['pin', 'Buat PIN baru', 'PIN lama tidak berlaku lagi.']
+    ].filter(Boolean);
+    const m = UI.modal({ title: r.name, size: 'narrow', footer: false, body: (r.log.length ? '<p class="small muted" style="margin:0 0 12px">' + r.log.map(x => esc(x.t) + ' ' + esc(CbtAdmin.EV[x.k] || x.k)).join('<br>') + '</p>' : '') +
+      '<div class="stack">' + list.map(x => '<div><button class="btn" style="width:100%" data-do="' + x[0] + '">' + x[1] + '</button>' + (x[2] ? '<div class="tiny muted" style="margin-top:3px">' + x[2] + '</div>' : '') + '</div>').join('') + '</div>' });
+    $$('[data-do]', m).forEach(b => b.onclick = () => UI.busy(b, async () => {
+      const out = await CbtAdmin.run(() => rpc('cbt.act', { id: e.id, attemptId: r.id, op: b.dataset.do, minutes: 10 }), b.dataset.do === 'pin' ? '' : 'Berhasil.');
+      if (!out) return;
+      m.close();
+      if (out.pin) UI.modal({ title: 'PIN baru ' + r.name, size: 'narrow', footer: false, body: '<div style="text-align:center"><div class="small muted">NIS ' + esc(r.nis) + '</div><div style="font-size:38px;font-weight:800;letter-spacing:.3em">' + esc(out.pin) + '</div><div class="tiny muted">Hanya tampil sekali.</div></div>' });
+      CbtAdmin.reload(e.id, true);
+    }));
+  },
+
+  async results(view, id) {
+    view.innerHTML = UI.skeleton(6);
+    let d; try { d = await rpc('cbt.results', { id: id }); } catch (err) { view.innerHTML = UI.empty('Gagal memuat', err.message, 'alert'); return; }
+    const e = d.exam, pend = d.rows.filter(r => r.pending).length, sent = Object.keys(e.gradeMap || {}).length;
+    const score = r => r.status !== 'SELESAI' ? '<span class="muted">Tidak ikut</span>' : r.pending ? '<span class="badge yellow">Uraian belum dikoreksi</span>' : '<b style="color:var(--' + (r.score >= d.kktp ? 'green' : 'red') + ')">' + esc(r.score) + '</b>';
+    view.innerHTML = `<div class="page-head"><div><h2>${esc(e.title)}</h2><p>${esc(e.subjectName)} · ${esc(e.classNames.join(', '))} · ${fDate(e.date, true)} · KKTP ${esc(d.kktp)}</p></div><a class="btn" href="#/cbt">${icon('arrowLeft')}Daftar ujian</a></div>
+      <div class="toolbar">${e.hasEssay && e.canManage ? '<button class="btn ' + (pend ? 'primary' : '') + '" id="cr-es">' + icon('edit') + 'Koreksi uraian' + (pend ? ' (' + pend + ' siswa)' : '') + '</button>' : ''}
+        ${d.canGrade && e.kind !== 'LATIHAN' ? '<button class="btn ' + (pend ? '' : 'primary') + '" id="cr-send">' + icon('send') + (sent ? 'Kirim ulang ke Nilai & Rapor' : 'Kirim ke Nilai & Rapor') + '</button>' : ''}<button class="btn" id="cr-x">${icon('download')}Unduh Excel</button></div>
+      <div class="card" style="margin-bottom:14px"><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Siswa</th><th>Kelas</th><th>Nilai</th><th>Pelanggaran</th></tr></thead><tbody>${d.rows.map(r => '<tr><td class="primary-cell" data-label="Siswa"><b>' + esc(r.name) + '</b><div class="tiny muted">NIS ' + esc(r.nis || '—') + '</div></td><td data-label="Kelas">' + esc(r.className) + '</td><td data-label="Nilai">' + score(r) + '</td><td data-label="Pelanggaran">' + (r.violations || '—') + '</td></tr>').join('')}</tbody></table></div></div>
+      <div class="card"><div class="card-h"><h3>Analisis soal</h3></div><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>No</th><th>Soal</th><th>Dijawab benar</th></tr></thead><tbody>${d.items.map(i => '<tr><td data-label="No">' + esc(i.n) + '</td><td class="primary-cell" data-label="Soal">' + esc(i.q) + '</td><td data-label="Dijawab benar">' + (i.pct === null ? '—' : i.pct + '% <span class="badge ' + (i.pct < 30 ? 'red">Sulit' : i.pct > 70 ? 'green">Mudah' : 'yellow">Sedang') + '</span>') + '</td></tr>').join('')}</tbody></table></div></div>`;
+    if ($('#cr-es')) $('#cr-es').onclick = ev => UI.busy(ev.currentTarget, () => CbtAdmin.essay(e));
+    if ($('#cr-send')) $('#cr-send').onclick = async ev => {
+      const b = ev.currentTarget;
+      if (!(await UI.confirm('Kirim ke Nilai & Rapor?', 'Nilai siswa yang ikut ujian ditulis ke penilaian ' + CbtAdmin.KIND[e.kind] + '. Nilai yang sudah ada pada penilaian itu diganti; remedial dan catatan tetap.', 'Kirim nilai'))) return;
+      UI.busy(b, async () => { const r = await CbtAdmin.run(() => rpc('cbt.toNilai', { id: e.id })); if (r) { UI.toast('Nilai ' + r.sent + ' siswa terkirim.', 'ok'); } });
+    };
+    $('#cr-x').onclick = () => Exporter.xls('Hasil ' + e.title, [{ title: e.title + ' — ' + e.subjectName, columns: ['NIS', 'Nama', 'Kelas', 'Nilai', 'Pelanggaran', 'Keterangan'], rows: d.rows.map(r => [r.nis, r.name, r.className, r.score, r.violations, r.status !== 'SELESAI' ? 'Tidak ikut' : r.pending ? 'Uraian belum dikoreksi' : '']) }]);
+  },
+  async essay(e) {
+    const d = await CbtAdmin.run(() => rpc('cbt.essayGet', { id: e.id })); if (!d) return;
+    if (!d.rows.length) return UI.toast('Belum ada jawaban siswa.', 'warn');
+    const m = UI.modal({ title: 'Koreksi uraian', size: 'wide', sticky: true, body: d.items.map(it => '<section style="margin-bottom:22px"><b style="white-space:pre-line">' + esc(it.n) + '. ' + esc(it.q) + '</b>' + (it.model ? '<p class="small muted" style="white-space:pre-line">Kunci: ' + esc(Array.isArray(it.model) ? it.model.join('; ') : it.model) + '</p>' : '') +
+      d.rows.map(r => '<div class="row" style="align-items:flex-start;border-top:1px solid var(--border);padding:10px 0"><div class="grow"><div class="small"><b>' + esc(r.name) + '</b></div><div style="white-space:pre-line">' + (r.answers[it.n] ? esc(r.answers[it.n]) : '<span class="muted">Tidak dijawab (0)</span>') + '</div></div>' +
+        (r.answers[it.n] ? '<div class="field" style="width:104px;flex:none"><label>Nilai 0–' + esc(it.bobot) + '</label><input class="input" inputmode="decimal" data-m="' + esc(r.id) + '" data-n="' + esc(it.n) + '" value="' + esc(r.marks[it.n] === undefined ? '' : r.marks[it.n]) + '"></div>' : '') + '</div>').join('') + '</section>').join(''),
+      footer: '<button class="btn" data-c>Batal</button><button class="btn primary" data-s>Simpan koreksi</button>' });
+    m.querySelector('[data-c]').onclick = () => m.close();
+    m.querySelector('[data-s]').onclick = ev => UI.busy(ev.currentTarget, async () => {
+      const by = {}; $$('[data-m]', m).forEach(i => { (by[i.dataset.m] = by[i.dataset.m] || {})[i.dataset.n] = i.value.trim(); });
+      if (await CbtAdmin.run(() => rpc('cbt.essaySave', { id: e.id, rows: Object.keys(by).map(k => ({ id: k, marks: by[k] })) }), 'Koreksi disimpan.')) { m.close(); App.route(true); }
+    });
+  },
+
+  /* ---------- Kartu PIN ---------- */
+  async cards() {
+    const l = await CbtAdmin.run(() => rpc('cbt.cardInfo')); if (!l) return;
+    const m = UI.modal({ title: 'Kartu PIN ujian siswa', body: '<p class="small muted" style="margin-top:0">Satu PIN dipakai untuk semua ujian. PIN hanya tampil saat kartu dibuat, jadi langsung cetak atau simpan sebagai PDF.</p>' +
+      l.map(c => '<div class="row wrap between" style="border-top:1px solid var(--border);padding:10px 0"><div><b>' + esc(c.name) + '</b><div class="tiny muted">' + c.ready + ' dari ' + c.total + ' siswa punya PIN' + (c.noNis ? ' · <span style="color:var(--red)">' + c.noNis + ' siswa tanpa NIS</span>' : '') + '</div></div><div class="row" style="gap:6px">' +
+        (c.ready + c.noNis < c.total ? '<button class="btn sm primary" data-cd="' + esc(c.id) + '">Cetak yang belum</button>' : '') + (c.ready ? '<button class="btn sm" data-cd="' + esc(c.id) + '" data-all="1">Ganti semua PIN</button>' : '') + '</div></div>').join(''), footer: false });
+    $$('[data-cd]', m).forEach(b => b.onclick = async () => {
+      const all = !!b.dataset.all;
+      if (all && !(await UI.confirm('Ganti semua PIN kelas ini?', 'Kartu lama seluruh siswa kelas ini tidak berlaku lagi.', 'Ganti semua', true))) return;
+      UI.busy(b, async () => {
+        const d = await CbtAdmin.run(() => rpc('cbt.cards', { classId: b.dataset.cd, all: all })); if (!d) return;
+        if (!d.cards.length) return UI.toast('Tidak ada kartu yang perlu dibuat.', 'warn');
+        CbtAdmin.print(d); m.close();
+      });
+    });
+  },
+  print(d) {
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kartu Ujian ' + esc(d.className) + '</title><style>body{font-family:Arial,sans-serif;margin:10mm;color:#111}.g{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.k{border:1.5px dashed #555;border-radius:6px;padding:10px 12px;break-inside:avoid;font-size:12px}h3{margin:2px 0 8px;font-size:14px}.p{font-size:17px;margin:6px 0}.p b{letter-spacing:.12em}.u{font-size:10.5px;word-break:break-all}</style></head><body><div class="g">' +
+      d.cards.map(c => '<div class="k">' + esc(d.school) + '<h3>Kartu Ujian CBT — ' + esc(d.className) + '</h3><div><b>' + esc(c.name) + '</b></div><div class="p">NIS: <b>' + esc(c.nis) + '</b></div><div class="p">PIN: <b>' + esc(c.pin) + '</b></div><div class="u">Buka: ' + esc(d.url || 'portal sekolah, tombol Ujian CBT') + '<br>Jangan berikan PIN kepada siapa pun.</div></div>').join('') + '</div></body></html>';
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+    const pr = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { UI.toast('Gagal membuka jendela cetak.', 'err'); } };
+    setTimeout(pr, 300);
+    const w = UI.modal({ title: d.cards.length + ' kartu dibuat', sticky: true, body: '<p class="small" style="margin-top:0">PIN ini tidak bisa ditampilkan lagi setelah jendela ditutup.</p><table class="tbl"><tbody>' + d.cards.map(c => '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.nis) + '</td><td><b>' + esc(c.pin) + '</b></td></tr>').join('') + '</tbody></table>',
+      footer: '<button class="btn primary" data-p>' + icon('printer') + 'Cetak lagi</button>', onClose: () => f.remove() });
+    w.querySelector('[data-p]').onclick = pr;
+  }
+};
+App.register('cbt', 'Ujian CBT', v => CbtAdmin.render(v));
+App.register('cbt/:id', 'Ujian CBT', (v, p) => CbtAdmin.detail(v, Array.isArray(p) ? p[0] : p));
 </script>
 
   <script>if (window.__SH_READY__) App.start(); else document.getElementById('root').innerHTML = '<div style="max-width:460px;margin:15vh auto;padding:24px;text-align:center;font-family:system-ui"><h2>Aplikasi belum dikonfigurasi</h2><p>Isi <b>GAS_URL</b> di berkas config.js dengan alamat Web App Apps Script (diakhiri /exec).</p></div>';</script>
