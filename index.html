@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.3.0-202612060716">
+  <meta name="sh-build" content="3.4.0-202612060731">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -421,7 +421,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.3.0'; </script>
+  <script>window.APP_VERSION = '3.4.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -1165,8 +1165,8 @@ const Entity = {
       case 'multi': return '<div class="card" style="padding:8px 12px" data-multi="' + f.k + '">' +
         f.o.map(o => '<label class="switch" style="font-weight:500;padding:3px 0"><input type="checkbox" value="' + esc(o) + '"' + ((v || []).indexOf(o) >= 0 ? ' checked' : '') + '>' + esc(o) + '</label>').join('') + '</div>';
       case 'file': return '<div class="row wrap" data-file="' + f.k + '"><input type="hidden" name="' + f.k + '" value="' + esc(v) + '">' +
-        '<label class="btn sm">' + icon('upload', 'sm') + (v ? 'Ganti berkas' : 'Unggah berkas') + '<input type="file" hidden accept="' + (f.image ? 'image/' + '*' : 'image/' + '*,application/pdf') + '" data-up></label>' +
-        '<span class="small muted" data-fname>' + (v ? 'Berkas tersimpan' : 'Belum ada berkas (maks. 5 MB)') + '</span>' + (v ? '<button type="button" class="btn sm ghost" data-view="' + esc(v) + '">' + icon('eye', 'sm') + 'Lihat</button>' : '') + '</div>';
+        '<label class="btn sm">' + icon('upload', 'sm') + (v ? 'Ganti berkas' : 'Unggah berkas') + '<input type="file" hidden accept="' + (f.image ? 'image/' + '*' : 'image/' + '*,application/pdf' + (f.office ? ',.doc,.docx,.xls,.xlsx,.ppt,.pptx' : '')) + '" data-up></label>' +
+        '<span class="small muted" data-fname>' + (v ? 'Berkas tersimpan' : 'Belum ada berkas (maks. ' + (f.office ? 10 : 5) + ' MB)') + '</span>' + (v ? '<button type="button" class="btn sm ghost" data-view="' + esc(v) + '">' + icon('eye', 'sm') + 'Lihat</button>' : '') + '</div>';
       case 'number': return '<input class="input" type="number" step="any" inputmode="decimal" id="' + id + '" name="' + f.k + '" value="' + esc(v) + '"' + req + '>';
       case 'date': return '<input class="input" type="date" id="' + id + '" name="' + f.k + '" value="' + esc(v) + '"' + req + '>';
       case 'time': return '<input class="input" type="time" id="' + id + '" name="' + f.k + '" value="' + esc(v) + '"' + req + '>';
@@ -1224,7 +1224,13 @@ const Entity = {
         const file = inp.files[0]; if (!file) return;
         fname.textContent = 'Mengunggah…';
         try {
-          const dataUrl = /^image[/]/.test(file.type) ? await readImage(file, 1600) : await readFileDataUrl(file);
+          const maxMb = fdef.office ? 10 : 5;
+          if (!/^image[/]/.test(file.type) && file.size > maxMb * 1048576) throw new Error('Ukuran berkas melebihi ' + maxMb + ' MB.');
+          let dataUrl = /^image[/]/.test(file.type) ? await readImage(file, 1600) : await readFileDataUrl(file);
+          const OFFICE = { doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel',
+            xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf' };
+          const ext = (file.name.split('.').pop() || '').toLowerCase();
+          if (OFFICE[ext] && !/^data:image[/]/.test(dataUrl)) dataUrl = 'data:' + OFFICE[ext] + ';base64,' + dataUrl.split(',')[1];
           const r = await rpc('file.upload', { dataUrl, name: file.name.replace(/\.[^.]+$/, ''), refSheet: fdef.refSheet || '' });
           hid.value = r.fileId; fname.textContent = 'Terunggah: ' + file.name;
         } catch (err) { fname.textContent = 'Gagal mengunggah'; UI.err(err); }
@@ -3076,14 +3082,51 @@ App.register('rapat/:id', 'Detail Rapat', (v, id) => Meetings.detail(v, id));
 const Curriculum = {
   tab: 'admin',
   async render(view) {
-    const tabs = [['admin', 'Administrasi guru', App.can('curriculum')], ['kalender', 'Kalender pendidikan', App.can('calendar')], ['tugas', 'Pembagian tugas mengajar', App.can('curriculum')]].filter(t => t[2]);
+    const tabs = [['admin', 'Administrasi guru', App.can('curriculum')], ['kalender', 'Kalender pendidikan', App.can('calendar')], ['efektif', 'Hari efektif', App.can('curriculum')], ['tugas', 'Pembagian tugas mengajar', App.can('curriculum')]].filter(t => t[2]);
     if (!tabs.some(t => t[0] === Curriculum.tab)) Curriculum.tab = tabs[0][0];
     view.innerHTML = `<div class="page-head"><div><h2>Kurikulum & Administrasi Guru</h2><p>Kalender pendidikan, pembagian tugas mengajar, serta monitoring & verifikasi prota, promes, modul ajar, dan asesmen.</p></div><div id="cu-ext"></div></div>
       <div class="tabs">${tabs.map(t => '<button class="tab ' + (Curriculum.tab === t[0] ? 'active' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('')}</div><div id="cu-body"></div>`;
     $$('.tab', view).forEach(t => t.onclick = () => { Curriculum.tab = t.dataset.t; Curriculum.render(view); });
     if (Curriculum.tab === 'kalender') return Curriculum.calendar();
     if (Curriculum.tab === 'tugas') return Curriculum.assignments();
+    if (Curriculum.tab === 'efektif') return Curriculum.effective();
     return Curriculum.admin();
+  },
+  effYear: '',
+  async effective() {
+    const el = $('#cu-body'); el.innerHTML = UI.skeleton(6);
+    let d;
+    try { d = await rpc('curr.effective', Curriculum.effYear ? { academicYearId: Curriculum.effYear } : {}); }
+    catch (err) { el.innerHTML = '<div class="card card-pad">' + UI.empty('Belum bisa dihitung', err.message, 'calendar') + '</div>'; return; }
+    const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+    const mLbl = k => BULAN[+k.substr(5, 2) - 1] + ' ' + k.substr(0, 4);
+    const t = d.totals, all = d.scope === 'ALL';
+    const stat = (label, val, sub) => '<div class="stat"><div class="s-top"><div class="s-label">' + esc(label) + '</div></div><div class="s-val">' + val + '</div><div class="s-sub">' + esc(sub) + '</div></div>';
+    el.innerHTML = `<div class="toolbar"><select class="input" id="ef-y" style="max-width:260px" aria-label="Semester">${d.years.map(y => '<option value="' + esc(y.id) + '"' + (y.id === d.year.id ? ' selected' : '') + '>' + esc(y.label) + '</option>').join('')}</select>
+        <span class="grow"></span><button class="btn" id="ef-x">${icon('download')}Unduh Excel</button></div>
+      <p class="small muted mb">${esc(d.year.name + ' ' + (d.year.semester || ''))} · ${fDate(d.year.startDate)} – ${fDate(d.year.endDate)} · hari belajar ${d.schoolDays.map(n => HARI[n - 1]).join(', ')} · 1 JP = ${d.jpMinutes} menit. Hari libur, ujian, pembagian rapor, dan MPLS di Kalender pendidikan dihitung tidak efektif; jenis "Hari efektif khusus" dihitung efektif.</p>
+      ${d.eventCount ? '' : '<div class="card card-pad mb small"><span class="badge yellow">Perhatian</span> Kalender pendidikan semester ini belum berisi libur atau ujian, jadi semua hari belajar dihitung efektif. Isi dulu tab Kalender pendidikan.</div>'}
+      <div class="stats mb">${stat('Minggu efektif', t.effWeeks + ' <small class="faint">/ ' + t.weeks + '</small>', (t.weeks - t.effWeeks) + ' minggu tidak efektif')}${stat('Hari efektif', t.effDays + ' <small class="faint">/ ' + t.schoolDays + '</small>', t.nonEffDays + ' hari belajar tidak efektif')}</div>
+      <div class="card mb"><div class="card-h">${icon('calendar')}<h3>Rincian per bulan</h3></div><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Bulan</th><th class="num">Minggu</th><th class="num">Minggu efektif</th><th class="num">Minggu tidak efektif</th><th class="num">Hari belajar</th><th class="num">Hari efektif</th><th>Keterangan</th></tr></thead><tbody>
+        ${d.months.map(m => '<tr><td class="primary-cell" data-label="Bulan">' + esc(mLbl(m.month)) + '</td><td class="num" data-label="Minggu">' + m.weeks + '</td><td class="num" data-label="Minggu efektif"><b>' + m.effWeeks + '</b></td><td class="num" data-label="Tidak efektif">' + (m.weeks - m.effWeeks) + '</td><td class="num" data-label="Hari belajar">' + m.schoolDays + '</td><td class="num" data-label="Hari efektif"><b>' + m.effDays + '</b></td><td class="small" data-label="Keterangan">' + esc(m.notes.join(', ')) + '</td></tr>').join('')}
+        <tr><td class="primary-cell" data-label="Bulan"><b>Total</b></td><td class="num" data-label="Minggu"><b>${t.weeks}</b></td><td class="num" data-label="Minggu efektif"><b>${t.effWeeks}</b></td><td class="num" data-label="Tidak efektif"><b>${t.weeks - t.effWeeks}</b></td><td class="num" data-label="Hari belajar"><b>${t.schoolDays}</b></td><td class="num" data-label="Hari efektif"><b>${t.effDays}</b></td><td></td></tr>
+      </tbody></table></div></div>
+      <div class="card"><div class="card-h">${icon('clock')}<h3>JP efektif per mata pelajaran</h3></div>
+        ${d.rows.length ? `<div class="tbl-wrap"><table class="tbl cards"><thead><tr>${all ? '<th>Guru</th>' : ''}<th>Mata pelajaran</th><th>Kelas</th><th class="num">JP/minggu</th><th class="num">JP efektif</th><th class="num">JP sesuai hari jadwal</th></tr></thead><tbody>
+          ${d.rows.map(r => '<tr>' + (all ? '<td data-label="Guru">' + esc(r.teacherName) + '</td>' : '') + '<td class="primary-cell" data-label="Mapel">' + esc(r.subjectName) + '</td><td data-label="Kelas">' + esc(r.className) + '</td><td class="num" data-label="JP/minggu">' + r.jpWeek + '</td><td class="num" data-label="JP efektif"><b>' + r.jpByWeeks + '</b></td><td class="num" data-label="Sesuai jadwal">' + r.jpActual + '</td></tr>').join('')}
+        </tbody></table></div><div class="card-b tiny muted">JP efektif = minggu efektif × JP per minggu (dipakai di Prota & Promes). "JP sesuai hari jadwal" menghitung tanggal efektif yang jatuh tepat di hari mengajar, sebagai pembanding.</div>`
+        : '<div class="card-b">' + UI.empty('Belum ada jadwal mengajar', 'JP efektif muncul setelah jadwal diisi di menu Jadwal Pelajaran.', 'clock') + '</div>'}</div>`;
+    $('#ef-y').onchange = e => { Curriculum.effYear = e.target.value; Curriculum.effective(); };
+    $('#ef-x').onclick = () => Exporter.xls('Hari efektif ' + d.year.name + ' ' + (d.year.semester || ''), [
+      { title: 'Perhitungan hari & minggu efektif — ' + d.year.name + ' ' + (d.year.semester || '') + ' (' + d.year.startDate + ' s.d. ' + d.year.endDate + ')',
+        columns: ['Bulan', 'Minggu', 'Minggu efektif', 'Minggu tidak efektif', 'Hari belajar', 'Hari efektif', 'Keterangan'],
+        rows: d.months.map(m => [mLbl(m.month), m.weeks, m.effWeeks, m.weeks - m.effWeeks, m.schoolDays, m.effDays, m.notes.join(', ')])
+          .concat([['Total', t.weeks, t.effWeeks, t.weeks - t.effWeeks, t.schoolDays, t.effDays, '']]) },
+      { title: 'JP efektif per mata pelajaran (1 JP = ' + d.jpMinutes + ' menit)',
+        columns: (all ? ['Guru'] : []).concat(['Mata pelajaran', 'Kelas', 'JP/minggu', 'JP efektif (minggu efektif × JP)', 'JP sesuai hari jadwal']),
+        rows: d.rows.map(r => (all ? [r.teacherName] : []).concat([r.subjectName, r.className, r.jpWeek, r.jpByWeeks, r.jpActual])) },
+      { title: 'Rincian per minggu', columns: ['Mulai (Senin)', 'Sampai (Minggu)', 'Hari belajar', 'Hari efektif', 'Minggu efektif?'],
+        rows: d.weeks.map(w => [w.start, w.end, w.schoolDays, w.effDays, w.effective ? 'Ya' : 'Tidak']) }]);
   },
   async admin() {
     const el = $('#cu-body'); el.innerHTML = UI.skeleton(6);
@@ -3102,12 +3145,13 @@ const Curriculum = {
   },
   verify(doc, after) {
     const m = UI.modal({ title: 'Verifikasi: ' + doc.docType, size: 'narrow', body: `<div class="stack small"><div><b>${esc(L.name('teachers', doc.teacherId))}</b> · ${esc(L.name('subjects', doc.subjectId))} ${doc.grade ? '· kelas ' + esc(doc.grade) : ''}</div>
-      <div>${esc(doc.title || '')}</div><a class="btn" target="_blank" rel="noopener" href="${esc(doc.fileUrl)}">${icon('eye', 'sm')}Buka dokumen</a><div>Status saat ini: ${statusBadge(doc.status)}</div>
+      <div>${esc(doc.title || '')}</div><div class="row wrap">${doc.fileId ? '<button class="btn" type="button" data-fv>' + icon('download', 'sm') + 'Unduh berkas</button>' : ''}${doc.fileUrl ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(doc.fileUrl) + '">' + icon('eye', 'sm') + 'Buka tautan</a>' : ''}</div><div>Status saat ini: ${statusBadge(doc.status)}</div>
       <div class="field"><label>Catatan untuk guru</label><textarea class="input" data-n>${esc(doc.note || '')}</textarea></div></div>`,
       footer: '<button class="btn" data-rev>Minta revisi</button><button class="btn primary" data-ok>' + icon('check', 'sm') + 'Verifikasi</button>' });
     const go = (status, b) => UI.busy(b, async () => {
       try { await rpc('curr.verify', { id: doc.id, status, note: m.querySelector('[data-n]').value }); UI.toast('Status dokumen diperbarui & guru diberi tahu.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); }
     });
+    const fv = m.querySelector('[data-fv]'); if (fv) fv.onclick = () => FileView.open(doc.fileId);
     m.querySelector('[data-ok]').onclick = e => go('DIVERIFIKASI', e.currentTarget);
     m.querySelector('[data-rev]').onclick = e => go('REVISI', e.currentTarget);
   },
