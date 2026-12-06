@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.7.0-202612061503">
+  <meta name="sh-build" content="3.8.0-202612061516">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -421,7 +421,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.7.0'; </script>
+  <script>window.APP_VERSION = '3.8.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -5402,7 +5402,7 @@ const Nilai = {
     const tabs = [];
     if (c.pairs.length || !all) tabs.push(['input', 'Input nilai']);
     if (all) tabs.push(['pantau', 'Pantauan']);
-    if (c.homeroom.length) tabs.push(['leger', all ? 'Leger kelas' : 'Leger kelas perwalian']);
+    if (c.homeroom.length) tabs.push(['leger', all ? 'Leger kelas' : 'Leger kelas perwalian'], ['rapor', 'Cetak rapor']);
     if (all) tabs.push(['aturan', 'Aturan nilai']);
     if (!tabs.some(t => t[0] === Nilai.tab)) Nilai.tab = tabs[0][0];
     const y = c.year;
@@ -5417,6 +5417,7 @@ const Nilai = {
     const el = $('#nl-body');
     if (Nilai.tab === 'pantau') return Nilai.monitor(el);
     if (Nilai.tab === 'leger') return Nilai.legerView(el);
+    if (Nilai.tab === 'rapor') return Rapor.view(el);
     if (Nilai.tab === 'aturan') return Nilai.rules(el);
     return Nilai.input(el);
   },
@@ -5771,6 +5772,89 @@ const Nilai = {
   }
 };
 App.register('nilai', 'Nilai & Rapor', v => Nilai.render(v));
+</script>
+
+  <script>
+/* ===================== Cetak rapor (48_Rapor.gs) — tab di menu Nilai & Rapor ===================== */
+const Rapor = {
+  date: '', mark: true,
+
+  async view(el) {
+    const c = Nilai.ctx;
+    if (!c.homeroom.some(x => x.id === Nilai.leger)) Nilai.leger = c.homeroom[0].id;
+    Rapor.date = Rapor.date || today();
+    el.innerHTML = `<div class="toolbar"><select class="input" id="rp-c" aria-label="Kelas">${c.homeroom.map(x => '<option value="' + esc(x.id) + '"' + (x.id === Nilai.leger ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('')}</select>
+      <input class="input" type="date" id="rp-d" value="${esc(Rapor.date)}" aria-label="Tanggal rapor" title="Tanggal yang tercetak di rapor">
+      <span class="grow"></span><button class="btn primary" id="rp-all" data-busy="Menyusun PDF…">${icon('download')}Cetak satu kelas</button></div>
+      <label class="switch mb"><input type="checkbox" id="rp-m" ${Rapor.mark ? 'checked' : ''}>Beri tanda DRAF pada rapor yang nilainya belum lengkap</label>
+      <div class="card" id="rp-b">${UI.skeleton(8)}</div>`;
+    $('#rp-c').onchange = e => { Nilai.leger = e.target.value; Rapor.view(el); };
+    $('#rp-d').onchange = e => { Rapor.date = e.target.value || today(); };
+    $('#rp-m').onchange = e => { Rapor.mark = e.target.checked; };
+    const classId = Nilai.leger;
+    $('#rp-all').onclick = e => Rapor.pdf(e.currentTarget, { classId });
+    let d;
+    try { d = await rpc('nilai.raporList', { classId }); }
+    catch (err) { const b = $('#rp-b'); if (b) b.innerHTML = UI.empty('Gagal memuat', err.message, 'alert'); return; }
+    const box = $('#rp-b');
+    if (!box || Nilai.leger !== classId) return;
+    if (!d.rows.length) { box.innerHTML = UI.empty('Belum ada siswa aktif', 'Tambahkan siswa di Master Data.', 'student'); return; }
+    const ready = d.rows.filter(r => !r.incomplete.length).length;
+    const warn = [!d.homeroom && 'wali kelas (Master Data → Kelas)', !d.headmaster && 'nama kepala sekolah (Pengaturan → Profil)'].filter(Boolean);
+    box.innerHTML = `<div class="card-h"><div class="grow"><h3>Rapor ${esc(d.className)}</h3><div class="li-sub">${esc(d.year + ' · ' + (d.semester || ''))} · ${ready} dari ${d.rows.length} siswa nilainya lengkap</div></div></div>
+      ${warn.length ? '<div class="card-b small" style="color:var(--red)">' + icon('alert', 'sm') + ' Belum diisi: ' + esc(warn.join(' dan ')) + '. Bagian tanda tangan akan kosong.</div>' : ''}
+      <div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>No</th><th>Nama siswa</th><th>Nilai</th><th>Catatan wali</th><th></th></tr></thead><tbody>
+      ${d.rows.map((r, i) => '<tr><td data-label="No">' + (i + 1) + '</td><td data-label="Nama" class="primary-cell">' + esc(r.name) + '<div class="tiny faint" style="font-weight:500">NIS ' + esc(r.nis || '-') + '</div></td>' +
+        '<td data-label="Nilai">' + (r.incomplete.length ? '<span class="badge yellow" title="' + esc(r.incomplete.join(', ')) + '">' + r.incomplete.length + ' mapel belum lengkap</span>' : '<span class="badge green">Lengkap</span>') + '</td>' +
+        '<td data-label="Catatan wali">' + (r.card.note ? '<span class="badge green">Terisi</span>' : '<span class="badge">Belum</span>') + '</td>' +
+        '<td data-label="" style="text-align:right;white-space:nowrap">' + (d.canEdit ? '<button class="btn sm" data-e="' + esc(r.studentId) + '">' + icon('edit', 'sm') + 'Isi</button> ' : '') +
+        '<button class="btn sm" data-p="' + esc(r.studentId) + '" data-busy="PDF…">' + icon('download', 'sm') + 'PDF</button></td></tr>').join('')}</tbody></table></div>`;
+    $$('[data-p]', box).forEach(b => b.onclick = () => Rapor.pdf(b, { classId, studentId: b.dataset.p }));
+    $$('[data-e]', box).forEach(b => b.onclick = () => Rapor.form(d, d.rows.find(r => r.studentId === b.dataset.e), () => Rapor.view(el)));
+  },
+
+  pdf(btn, p) {
+    UI.busy(btn, async () => {
+      try {
+        const r = await rpc('nilai.raporPdf', Object.assign({ date: Rapor.date, draftMark: Rapor.mark }, p));
+        Exporter.base64(r.name, r.base64, 'application/pdf');
+        UI.toast('PDF rapor diunduh (' + r.count + ' siswa).', 'ok');
+      } catch (err) { UI.err(err); }
+    });
+  },
+
+  form(d, r, after) {
+    const c = r.card, extra = x => '<div class="row" data-x-row style="gap:8px;margin-bottom:6px"><input class="input" data-n maxlength="60" placeholder="Nama, mis. Pramuka" aria-label="Nama ekstrakurikuler" style="flex:1;min-width:0" value="' + esc(x.name || '') + '"><input class="input" data-k maxlength="250" placeholder="Keterangan" aria-label="Keterangan ekstrakurikuler" style="flex:2;min-width:0" value="' + esc(x.desc || '') + '"></div>';
+    const num = (n, label, v, auto) => '<div class="field" style="flex:1;min-width:90px"><label>' + label + '</label><input class="input" type="number" min="0" max="200" step="1" name="' + n + '" value="' + esc(v) + '" placeholder="' + auto + '"></div>';
+    const m = UI.modal({ title: 'Isian rapor · ' + r.name, sticky: true, body: `<form class="stack" data-f>
+      <div class="field"><label>Catatan wali kelas</label><textarea class="input" name="note" rows="3" maxlength="1000">${esc(c.note)}</textarea></div>
+      <div class="field"><label>Ekstrakurikuler</label><div data-ex>${(c.extras.length ? c.extras : [{}]).map(extra).join('')}</div><button type="button" class="btn sm ghost" data-add>${icon('plus', 'sm')}Tambah</button></div>
+      <div><div class="row wrap" style="gap:10px">${num('sick', 'Sakit (hari)', c.sick, r.autoAbsent.S)}${num('permit', 'Izin (hari)', c.permit, r.autoAbsent.I)}${num('alpha', 'Tanpa ket. (hari)', c.alpha, r.autoAbsent.A)}</div>
+        <div class="tiny faint">Kosongkan untuk memakai hitungan otomatis dari absensi harian.</div></div>
+      ${d.genap ? '<div class="field"><label>Keputusan akhir tahun</label><select class="input" name="decision"><option value="">Belum diputuskan</option>' + Object.keys(d.decisions).map(k => '<option value="' + k + '"' + (c.decision === k ? ' selected' : '') + '>' + esc(d.decisions[k]) + '</option>').join('') + '</select></div>' : ''}
+      <details><summary class="small" style="cursor:pointer;font-weight:700">Ubah capaian kompetensi per mapel (opsional)</summary><div class="stack mt">${r.subjects.map(s => '<div class="field"><label>' + esc(s.name) + (s.final === '' ? '' : ' · ' + s.final) + '</label><textarea class="input" rows="2" maxlength="500" data-desc="' + esc(s.subjectId) + '" placeholder="' + esc(s.auto || 'Belum ada nilai UH untuk disusun otomatis') + '">' + esc(c.descs[s.subjectId] || '') + '</textarea></div>').join('')}</div></details>
+    </form>`, footer: '<button class="btn" data-no>Batal</button><button class="btn primary" data-yes data-busy="Menyimpan…">' + icon('check') + 'Simpan</button>' });
+    const f = m.querySelector('[data-f]');
+    f.onsubmit = e => e.preventDefault();
+    m.querySelector('[data-add]').onclick = () => {
+      if ($$('[data-x-row]', m).length >= 6) { UI.toast('Paling banyak 6 ekstrakurikuler.', 'warn'); return; }
+      m.querySelector('[data-ex]').insertAdjacentHTML('beforeend', extra({}));
+    };
+    m.querySelector('[data-no]').onclick = () => m.close();
+    m.querySelector('[data-yes]').onclick = e => {
+      if (!f.reportValidity()) return;
+      const v = k => f.elements[k] ? f.elements[k].value.trim() : '';
+      const descs = {};
+      $$('[data-desc]', m).forEach(t => { if (t.value.trim()) descs[t.dataset.desc] = t.value.trim(); });
+      const data = { note: v('note'), sick: v('sick'), permit: v('permit'), alpha: v('alpha'), decision: v('decision'), descs,
+        extras: $$('[data-x-row]', m).map(x => ({ name: x.querySelector('[data-n]').value.trim(), desc: x.querySelector('[data-k]').value.trim() })).filter(x => x.name) };
+      UI.busy(e.currentTarget, async () => {
+        try { await rpc('nilai.raporSave', { classId: d.classId, studentId: r.studentId, data }); UI.toast('Isian rapor tersimpan.', 'ok'); m.close(); after(); }
+        catch (err) { UI.err(err); }
+      });
+    };
+  }
+};
 </script>
 
   <style>
