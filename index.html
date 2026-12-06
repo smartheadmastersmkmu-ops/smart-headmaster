@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.8.0-202612061516">
+  <meta name="sh-build" content="3.8.1-202612061529">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -101,6 +101,10 @@ h1,h2,h3,h4{margin:0;line-height:1.25}
 .sb-link.active{background:rgba(201,151,28,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(244,212,124,.18)}
 .sb-link.active .ico{color:#f4d47c}
 .sb-link .badge{margin-left:auto}
+.sb-more-btn{width:100%;margin-top:10px;background:none;border:0;font-family:inherit;text-align:left;cursor:pointer}
+.sb-more-btn .ico:last-child{margin-left:auto;transition:transform .2s var(--ease)}
+.sb-more-btn[aria-expanded="true"] .ico:last-child{transform:rotate(90deg)}
+.app.mini .sb-more-btn .ico:last-child{margin-left:0}
 .sb-foot{padding:12px 16px;border-top:1px solid rgba(255,255,255,.07);font-size:11.5px;color:#7d8fab}
 .app.mini .sidebar{width:var(--sidebar-mini)}
 .app.mini .sb-title,.app.mini .sb-group,.app.mini .sb-link span,.app.mini .sb-link .badge,.app.mini .sb-foot{display:none}
@@ -421,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.8.0'; </script>
+  <script>window.APP_VERSION = '3.8.1'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -948,10 +952,30 @@ const App = {
     });
   },
 
+  /* Menu ringkas per peran: urutan menu harian; sisanya masuk kelompok Lainnya. Hanya tampilan, bukan hak akses. */
+  MENU_DAILY: {
+    GURU: ['beranda', 'absensi', 'absensi-siswa', 'pembelajaran', 'jadwal', 'nilai', 'kurikulum', 'soal', 'tugas'],
+    TU: ['beranda', 'absensi', 'absensi-guru', 'absensi-siswa', 'surat', 'master', 'ppdb', 'portal', 'tugas']
+  },
+  menuSplit(items) {
+    const want = this.MENU_DAILY[this.state.user.roleCode];
+    if (!want) return { main: items, more: [] };
+    const daily = want.map(r => items.find(m => m.r === r)).filter(Boolean);
+    const rest = items.filter(m => daily.indexOf(m) < 0);
+    return { main: [{ group: 'Menu harian' }].concat(daily), more: rest.filter((m, i) => !m.group || (rest[i + 1] && !rest[i + 1].group)) };
+  },
+  toggleMore(open) {
+    const b = $('#sb-more-btn'), x = $('#sb-more'); if (!b || !x) return;
+    x.classList.toggle('hidden', !open); b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  },
+
   renderShell() {
     const u = this.state.user, s = this.state.settings;
     const mini = store('mini') === '1';
-    const items = this.menu();
+    const items = this.menu(), split = this.menuSplit(items);
+    const navHtml = list => list.map(m => m.group ? '<div class="sb-group">' + esc(m.group) + '</div>' :
+      '<a class="sb-link" href="#/' + m.r + '" data-r="' + m.r + '" title="' + esc(m.label) + '">' + icon(m.icon) + '<span>' + esc(m.label) + '</span>' +
+      (m.r === 'persetujuan' ? '<b class="badge gold hidden" id="appr-badge"></b>' : '') + '</a>').join('');
     const bottom = [['beranda', 'home', 'Beranda'], this.isLinkedStaff() ? ['absensi', 'userCheck', 'Absen'] : ['absensi-siswa', 'student', 'Siswa'],
       ['tugas', 'kanban', 'Tugas'], ['agenda', 'calendar', 'Agenda']].filter(b => items.some(i => i.r === b[0]));
     $('#root').innerHTML = `
@@ -959,9 +983,8 @@ const App = {
         <aside class="sidebar" id="sidebar">
           <div class="sb-head"><div class="brand-mark">SH</div><div class="sb-title">SMART HEADMASTER<small>${esc(s.SCHOOL_NAME ? 'SMK PP Miftahul Ulum' : '')}</small></div></div>
           <nav class="sb-nav" id="sb-nav">
-            ${items.map(m => m.group ? '<div class="sb-group">' + esc(m.group) + '</div>' :
-              '<a class="sb-link" href="#/' + m.r + '" data-r="' + m.r + '" title="' + esc(m.label) + '">' + icon(m.icon) + '<span>' + esc(m.label) + '</span>' +
-              (m.r === 'persetujuan' ? '<b class="badge gold hidden" id="appr-badge"></b>' : '') + '</a>').join('')}
+            ${navHtml(split.main)}
+            ${split.more.length ? '<button type="button" class="sb-link sb-more-btn" id="sb-more-btn" aria-expanded="false" aria-controls="sb-more" title="Lainnya">' + icon('grid') + '<span>Lainnya</span>' + icon('chevronRight', 'sm') + '</button><div id="sb-more" class="hidden">' + navHtml(split.more) + '</div>' : ''}
           </nav>
           <div class="sb-foot">v${esc(window.APP_VERSION || '')} · ${esc(s.SCHOOL_CITY || '')}</div>
         </aside>
@@ -1001,6 +1024,7 @@ const App = {
     $('#bn-more').onclick = () => toggleDrawer(true);
     $('#scrim').onclick = () => toggleDrawer(false);
     $('#sb-nav').addEventListener('click', e => { if (e.target.closest('a')) toggleDrawer(false); });
+    const mb = $('#sb-more-btn'); if (mb) mb.onclick = () => this.toggleMore(mb.getAttribute('aria-expanded') !== 'true');
     $('#btn-theme').onclick = () => this.toggleTheme();
     $('#btn-logout').onclick = () => this.logout();
     const um = $('#user-menu'), np = $('#notif-panel');
@@ -1047,6 +1071,7 @@ const App = {
     $$('#sb-nav .sb-link, #bottom-nav a[data-r]').forEach(a => {
       const r = a.dataset.r; a.classList.toggle('active', hash === r || hash.indexOf(r + '/') === 0);
     });
+    if ($('#sb-more .sb-link.active')) this.toggleMore(true);
     Charts.destroyAll();
     window.scrollTo(0, 0);
     const view = $('#view');
