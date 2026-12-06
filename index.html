@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.6.1-202612061106">
+  <meta name="sh-build" content="3.7.0-202612061503">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -421,7 +421,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.6.1'; </script>
+  <script>window.APP_VERSION = '3.7.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -1659,8 +1659,8 @@ const Dash = {
           ${[['Hadir', d.monthSummary.hadir, 'green'], ['Terlambat', d.monthSummary.terlambat, 'yellow'], ['Izin/Sakit', d.monthSummary.izin, 'blue'], ['Alpa', d.monthSummary.alpa, 'red']].map(x => '<div style="text-align:center"><div style="font-size:22px;font-weight:800">' + x[1] + '</div><span class="badge ' + x[2] + '">' + x[0] + '</span></div>').join('')}
         </div></div></div></div>
         <div class="card span-7"><div class="card-h">${icon('clipboard')}<h3>Jadwal mengajar hari ini</h3><a class="btn sm ghost" style="margin-left:auto" href="#/pembelajaran">Monitoring</a></div><div class="card-b">
-          ${d.sessions.length ? '<div class="list">' + d.sessions.map(s => '<div class="list-item"><span class="li-ico">' + icon('class', 'sm') + '</span><div class="grow"><div class="li-title">' + esc(s.startTime + '–' + s.endTime + ' · ' + s.className) + '</div><div class="li-sub">' + esc(s.subjectName) + (s.substituteTeacherId ? ' · pengganti: ' + esc(s.substituteName) : '') + '</div></div>' + statusBadge(s.state) +
-            (s.state !== 'TERISI' && s.state !== 'TERJADWAL' ? '<button class="btn sm primary" data-journal="' + esc(s.scheduleId) + '">Isi jurnal</button>' : '') + '</div>').join('') + '</div>'
+          ${d.sessions.length ? '<div class="list">' + d.sessions.map(s => '<div class="list-item"><span class="li-ico">' + icon('class', 'sm') + '</span><div class="grow"><div class="li-title">' + esc(s.startTime + '–' + s.endTime + ' · ' + s.className) + '</div><div class="li-sub">' + esc(s.subjectName) + (s.substituteTeacherId ? ' · pengganti: ' + esc(s.substituteName) : '') + '</div><div style="margin-top:4px">' + statusBadge(s.state) + '</div></div>' +
+            (Learning.canFill(s) ? '<button class="btn sm' + (s.state === 'TERISI' ? '' : ' primary') + '" data-journal="' + esc(s.scheduleId) + '">' + OneTapTeaching.label(s) + '</button>' : '') + '</div>').join('') + '</div>'
             : UI.empty('Tidak ada jadwal mengajar', 'Hari ini Anda tidak memiliki jam pelajaran.', 'clipboard')}
         </div></div>
         <div class="card span-7"><div class="card-h">${icon('kanban')}<h3>Tugas saya</h3><a class="btn sm ghost" style="margin-left:auto" href="#/tugas">Semua</a></div><div class="card-b">
@@ -2066,6 +2066,14 @@ const LessonAtt = {
     if (r.awards) parts.push(r.awards + ' penghargaan');
     return parts.length ? parts.join(', ') + ' · tambah' : 'Catat pelanggaran';
   },
+  /** Pesan hasil latt.save (dipakai lembar absen & wizard OneTapTeaching). */
+  savedToast(r) {
+    UI.toast('Absensi jam ini tersimpan: ' + r.present + ' hadir, ' + r.absent + ' tidak hadir' + (r.journalUpdated ? '. Jurnal ikut diperbarui.' : '.'), 'ok');
+    const w = r.parentWa;
+    if (w && w.error) UI.toast('WA ke wali tidak terkirim: ' + w.error, 'warn');
+    else if (w) UI.toast('WA ke wali (' + (w.kind === 'MASUK' ? 'jam masuk' : 'jam pulang') + '): ' + w.sent + ' terkirim' +
+      (w.failed ? ', ' + w.failed + ' gagal (simpan lagi untuk mencoba ulang)' : '') + (w.noPhone ? ', ' + w.noPhone + ' siswa tanpa No. HP wali' : '') + '.', w.failed ? 'warn' : 'ok');
+  },
   async slots() {
     const body = $('#st-body');
     LessonAtt.date = LessonAtt.date || today();
@@ -2159,11 +2167,7 @@ const LessonAtt = {
       if (missing && !await UI.confirm('Ada siswa belum diisi', missing + ' siswa belum diberi status. Simpan yang sudah diisi saja?', 'Simpan')) return;
       try {
         const r = await rpc('latt.save', Object.assign({}, cur, { entries }));
-        UI.toast('Absensi jam ini tersimpan: ' + r.present + ' hadir, ' + r.absent + ' tidak hadir' + (r.journalUpdated ? '. Jurnal ikut diperbarui.' : '.'), 'ok');
-        const w = r.parentWa;
-        if (w && w.error) UI.toast('WA ke wali tidak terkirim: ' + w.error, 'warn');
-        else if (w) UI.toast('WA ke wali (' + (w.kind === 'MASUK' ? 'jam masuk' : 'jam pulang') + '): ' + w.sent + ' terkirim' +
-          (w.failed ? ', ' + w.failed + ' gagal (simpan lagi untuk mencoba ulang)' : '') + (w.noPhone ? ', ' + w.noPhone + ' siswa tanpa No. HP wali' : '') + '.', w.failed ? 'warn' : 'ok');
+        LessonAtt.savedToast(r);
         LessonAtt.current = null; LessonAtt.slots();
       } catch (err) { UI.err(err); }
     });
@@ -2252,7 +2256,7 @@ const Learning = {
         <div class="card">${d.sessions.length ? '<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Guru</th><th>Kehadiran guru</th><th>Status</th><th></th></tr></thead><tbody>' +
           d.sessions.map(s => '<tr><td class="primary-cell" data-label="Jam">' + esc(s.startTime + '–' + s.endTime) + '</td><td data-label="Kelas">' + esc(s.className) + '</td><td data-label="Mapel">' + esc(s.subjectName) + '</td><td data-label="Guru">' + esc(s.teacherName) + (s.substituteName ? '<div class="tiny muted">Pengganti: ' + esc(s.substituteName) + '</div>' : '') + '</td><td data-label="Kehadiran">' + statusBadge(s.teacherStatus) + '</td><td data-label="Status">' + statusBadge(s.state) + '</td><td data-label="" style="text-align:right;white-space:nowrap">' +
             (App.can('learning_monitor', 'approve') && ['KOSONG', 'TERJADWAL', 'BERLANGSUNG', 'PENGGANTI'].indexOf(s.state) >= 0 ? '<button class="btn sm" data-sub="' + esc(s.scheduleId) + '">' + icon('users', 'sm') + 'Pengganti</button> ' : '') +
-            (Learning.canFill(s) ? '<button class="btn sm primary" data-j="' + esc(s.scheduleId) + '">' + icon('journal', 'sm') + 'Isi jurnal</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+            (Learning.canFill(s) ? '<button class="btn sm' + (s.state === 'TERISI' ? '' : ' primary') + '" data-j="' + esc(s.scheduleId) + '">' + icon('journal', 'sm') + OneTapTeaching.label(s) + '</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
           : UI.empty('Tidak ada jadwal', 'Tidak ada jam pelajaran pada ' + d.dayName + '.', 'clock')}</div>`;
       $$('[data-sub]', el).forEach(b => b.onclick = () => Learning.substitute(d.sessions.find(s => s.scheduleId === b.dataset.sub), load));
       $$('[data-j]', el).forEach(b => b.onclick = () => Learning.journalForm(d.sessions.find(s => s.scheduleId === b.dataset.j), load));
@@ -2264,14 +2268,11 @@ const Learning = {
   },
   canFill(s) {
     const tid = App.state.user.teacherId;
-    if (s.state === 'TERISI' || s.state === 'TERJADWAL' || !App.can('journals', 'create')) return false;
+    if (s.state === 'TERJADWAL' || !App.can('journals', 'create')) return false;
     return App.scope('journals') === 'ALL' || (tid && (s.teacherId === tid || s.substituteTeacherId === tid));
   },
-  journalForm(s, after) {
-    const tid = App.state.user.teacherId;
-    const asSub = !!(s.substituteTeacherId && s.substituteTeacherId === tid);
-    Entity.form('journals', { date: s.date, scheduleId: s.scheduleId, teacherId: asSub ? tid : (App.scope('journals') === 'ALL' ? s.teacherId : tid), classId: s.classId, subjectId: s.subjectId, isSubstitute: asSub }, { onSaved: after });
-  },
+  /** Isi jurnal + absensi satu sesi lewat wizard terpadu (JsOneTap). */
+  journalForm(s, after) { OneTapTeaching.open(s, after); },
   substitute(s, after) {
     const m = UI.modal({ title: 'Tugaskan guru pengganti', size: 'narrow', body: `<p class="small muted" style="margin-top:0">${esc(s.className + ' · ' + s.subjectName + ' · ' + s.startTime + '–' + s.endTime)}<br>Guru pengampu: ${esc(s.teacherName)} (${esc(lbl(s.teacherStatus))})</p>
       <form class="stack" data-f><div class="field"><label>Guru pengganti</label><select class="input" name="t" required>${L.options('teachers', s.substituteTeacherId, { filter: t => t.id !== s.teacherId })}</select></div>
@@ -2552,6 +2553,166 @@ const Roadmap = {
   }
 };
 App.register('roadmap', 'Roadmap 100 Hari', v => Roadmap.render(v));
+</script>
+
+  <script>
+/* =====================================================================
+   JsOneTap — Alur Mengajar Terpadu (One-Tap Teaching Flow)
+   Satu wizard 2 langkah untuk satu jam pelajaran:
+     1. Jurnal pembelajaran  → learn.oneTapStart (simpan + ambil lembar absen sekaligus)
+     2. Absensi siswa        → latt.save (semua Hadir, guru hanya mengetuk yang tidak hadir)
+   Dibuka lewat Learning.journalForm (Beranda guru & Monitoring Pembelajaran).
+   ===================================================================== */
+const OneTapTeaching = {
+  FIELDS: ['topic', 'learningObjective', 'activities', 'notes', 'docUrl'],
+
+  /** Tulisan tombol untuk satu sesi jadwal. */
+  label(s) { return s.state === 'TERISI' ? 'Ubah / absen' : 'Jurnal & absen'; },
+
+  /** s = sesi dari learn.today / dashboard.get; after = dipanggil sekali saat wizard ditutup bila ada yang tersimpan. */
+  open(s, after) {
+    const w = { s, key: { scheduleId: s.scheduleId, date: s.date }, data: null, saved: false, busy: false, asking: false, dirty: () => false };
+    w.m = UI.modal({ title: s.className + ' · ' + s.subjectName, sticky: true, body: UI.skeleton(4), footer: '<span></span>',
+      onClose: () => { if (w.saved && after) after(); } });
+    // Cegah isian hilang karena tombol X / Esc tertekan
+    const close = w.m.close;
+    w.close = close;
+    w.m.close = async () => {
+      if (w.busy || w.asking) return;
+      const ask = w.dirty();
+      if (ask) {
+        w.asking = true;
+        const yes = await UI.confirm('Tutup tanpa menyimpan?', ask, 'Tutup', true);
+        w.asking = false;
+        if (!yes) return;
+      }
+      close();
+    };
+    // Jurnal sudah ada → ambil isinya dulu; jika belum, formulir langsung tampil tanpa menunggu server
+    if (s.journalId) OneTapTeaching.load(w); else OneTapTeaching.stepJournal(w);
+  },
+
+  async load(w) {
+    try { w.data = await rpc('learn.oneTapStart', w.key); }
+    catch (err) { w.close(); UI.err(err); return; }
+    if (!w.m.isConnected) return;
+    if (w.data.locked && w.data.sheet) OneTapTeaching.stepAttendance(w); else OneTapTeaching.stepJournal(w);
+  },
+
+  head(w, step) {
+    const s = w.s, t = w.data && w.data.teacher;
+    const pill = (n, text) => '<span class="badge ' + (step === n ? 'green' : '') + '">' + n + '. ' + text + '</span>';
+    return '<div class="row wrap mb">' + pill(1, w.data && w.data.journal ? 'Jurnal tersimpan' : 'Jurnal') + pill(2, 'Absensi siswa') +
+      '<span class="tiny muted">' + fDate(w.key.date, true) + ' · ' + esc(s.startTime + '–' + s.endTime) + (s.period ? ' · jam ke-' + esc(s.period) : '') + '</span></div>' +
+      (t && t.isMe && t.status === 'BELUM' && w.key.date === today() ? '<div class="small mb" style="color:var(--red)">' + icon('alert', 'sm') + ' Anda belum absen masuk hari ini. Jangan lupa absen di menu Absensi Saya.</div>' : '');
+  },
+
+  /* ---------- Langkah 1: jurnal ---------- */
+  stepJournal(w) {
+    const m = w.m, j = (w.data && w.data.journal) || null, v = j || {};
+    const locked = !!(w.data && w.data.locked), dis = locked ? ' disabled' : '';
+    const area = (k, label, rows, req) => '<div class="field"><label>' + label + (req ? ' <span class="req">*</span>' : '') + '</label><textarea class="input" name="' + k + '" rows="' + rows + '" maxlength="4000"' + (req ? ' required' : '') + dis + '>' + esc(v[k] || '') + '</textarea></div>';
+    m.querySelector('.modal-b').innerHTML = OneTapTeaching.head(w, 1) +
+      (locked ? '<div class="small muted mb">' + icon('info', 'sm') + ' Jurnal jam ini sudah diisi ' + esc(w.data.journalBy || 'guru lain') + ', jadi hanya dapat dilihat.</div>' : '') +
+      '<form class="stack" data-f>' +
+      '<div class="field"><label>Materi yang diajarkan <span class="req">*</span></label><input class="input" name="topic" maxlength="300" required value="' + esc(v.topic || '') + '"' + dis + '></div>' +
+      area('learningObjective', 'Tujuan pembelajaran', 2, true) +
+      area('activities', 'Kegiatan pembelajaran', 2) +
+      area('notes', 'Catatan / kendala', 2) +
+      '<div class="field"><label>Tautan dokumentasi</label><input class="input" type="url" name="docUrl" maxlength="500" placeholder="Tautan Drive atau foto (opsional)" value="' + esc(v.docUrl || '') + '"' + dis + '></div>' +
+      '</form>';
+    const f = m.querySelector('[data-f]'), foot = m.querySelector('.modal-f');
+    const hasSheet = !!(w.data && w.data.sheet);
+    foot.innerHTML = (j && hasSheet ? '<button class="btn" data-skip>Langsung ke absensi</button>' : '') +
+      (locked ? '' : '<button class="btn primary" data-next data-busy="Menyimpan…">' + icon('check', 'sm') + (App.can('lesson_attendance') ? 'Simpan & lanjut absensi' : 'Simpan jurnal') + '</button>');
+    const values = () => { const o = {}; OneTapTeaching.FIELDS.forEach(k => o[k] = f.elements[k].value.trim()); return o; };
+    const start = JSON.stringify(values());
+    w.dirty = () => !locked && JSON.stringify(values()) !== start ? 'Isian jurnal belum disimpan.' : '';
+    f.onsubmit = e => { e.preventDefault(); const n = foot.querySelector('[data-next]'); if (n) n.click(); };
+    const skip = foot.querySelector('[data-skip]');
+    if (skip) skip.onclick = async () => {
+      if (w.dirty() && !await UI.confirm('Lewati jurnal?', 'Perubahan jurnal belum disimpan.', 'Lewati')) return;
+      OneTapTeaching.stepAttendance(w);
+    };
+    const next = foot.querySelector('[data-next]');
+    if (next) next.onclick = () => {
+      if (!f.reportValidity()) return;
+      const data = values();
+      // Formulir yang tidak diisi-awal dari server tidak boleh mengosongkan jurnal yang ternyata sudah ada
+      if (!j) OneTapTeaching.FIELDS.forEach(k => { if (!data[k]) delete data[k]; });
+      w.busy = true;
+      UI.busy(next, async () => {
+        try { w.data = await rpc('learn.oneTapStart', Object.assign({ data }, w.key)); }
+        catch (err) { w.busy = false; UI.err(err); return; }
+        w.busy = false; w.saved = true;
+        if (!w.data.sheet) { UI.toast('Jurnal tersimpan.', 'ok'); w.close(); return; }
+        OneTapTeaching.stepAttendance(w);
+      });
+    };
+  },
+
+  /* ---------- Langkah 2: absensi by exception ---------- */
+  stepAttendance(w) {
+    const m = w.m, d = w.data.sheet, ed = d.canEdit && d.rows.length > 0, state = {};
+    d.rows.forEach(r => state[r.studentId] = { status: r.status || r.suggested || 'H', note: r.note || '', lateMinutes: r.lateMinutes });
+    const suggested = d.rows.filter(r => !r.status && r.suggested).length;
+    const body = m.querySelector('.modal-b'), foot = m.querySelector('.modal-f');
+    body.innerHTML = OneTapTeaching.head(w, 2) +
+      (!d.rows.length ? UI.empty('Belum ada siswa di kelas ini', 'Tambahkan siswa di Master Data.', 'student') :
+      (ed ? '<div class="small mb">Semua siswa dianggap <b>hadir</b>. Ketuk hanya yang tidak hadir atau terlambat.</div>' : '<div class="small muted mb">Absensi jam ini hanya dapat dilihat.</div>') +
+      '<div class="row wrap mb" data-count></div>' +
+      (suggested ? '<div class="small muted mb">' + icon('info', 'sm') + ' ' + suggested + ' siswa terisi otomatis dari absen harian atau jam sebelumnya. Periksa sebelum menyimpan.</div>' : '') +
+      (d.waKind ? '<div class="small muted mb">' + icon('send', 'sm') + ' Jam ' + (d.waKind === 'MASUK' ? 'pertama' : 'terakhir') + ': wali siswa menerima WhatsApp setelah disimpan.</div>' : '') +
+      '<div class="roster">' + d.rows.map((r, i) => '<div class="roster-row" data-s="' + esc(r.studentId) + '"><span class="no">' + (i + 1) + '</span>' +
+        '<div class="grow"><div class="li-title">' + esc(r.name) + '</div><div class="li-sub">NIS ' + esc(r.nis) + (r.hint && !r.status ? ' · <b>' + esc(r.suggested) + '</b> ' + esc(r.hint) : '') + '</div>' +
+        '<input class="input hidden" data-note placeholder="Catatan (opsional)" maxlength="200" value="' + esc(r.note || '') + '" style="height:34px;margin-top:6px"' + (ed ? '' : ' disabled') + '></div>' +
+        '<div class="hts">' + LessonAtt.STATUS.map(x => '<button type="button" class="' + x[0] + '" data-v="' + x[0] + '" aria-label="' + x[2] + '" title="' + x[2] + '"' + (ed ? '' : ' disabled') + '>' + x[0] + '</button>').join('') + '</div></div>').join('') + '</div>');
+    body.scrollTop = 0;
+    foot.innerHTML = '<button class="btn" data-back>' + icon('chevronLeft', 'sm') + 'Jurnal</button>' +
+      (ed ? '<button class="btn primary" data-save data-busy="Menyimpan…">' + icon('check', 'sm') + 'Selesai & Simpan Absensi</button>' : '<button class="btn primary" data-done>Selesai</button>');
+
+    const count = () => {
+      const el = body.querySelector('[data-count]'); if (!el) return;
+      el.innerHTML = LessonAtt.STATUS.map(x => '<span class="badge ' + x[1] + '">' + x[2] + ': ' + Object.values(state).filter(y => y.status === x[0]).length + '</span>').join('');
+    };
+    const paint = row => {
+      const st = state[row.dataset.s].status;
+      $$('.hts button', row).forEach(b => { b.classList.toggle('on', b.dataset.v === st); b.setAttribute('aria-pressed', b.dataset.v === st); });
+      row.querySelector('[data-note]').classList.toggle('hidden', st === 'H');
+    };
+    $$('.roster-row', body).forEach(row => {
+      const x = state[row.dataset.s], note = row.querySelector('[data-note]');
+      paint(row);
+      // Mengetuk status yang sedang aktif mengembalikannya ke Hadir
+      $$('.hts button', row).forEach(b => b.onclick = () => { x.status = x.status === b.dataset.v ? 'H' : b.dataset.v; paint(row); count(); });
+      note.oninput = () => x.note = note.value;
+    });
+    count();
+
+    const start = JSON.stringify(state);
+    const touched = () => JSON.stringify(state) !== start;
+    w.dirty = () => ed && (!d.recorded || touched()) ? 'Absensi siswa jam ini belum disimpan.' : '';
+    foot.querySelector('[data-back]').onclick = async () => {
+      if (touched() && !await UI.confirm('Kembali ke jurnal?', 'Perubahan absensi belum disimpan.', 'Kembali')) return;
+      OneTapTeaching.stepJournal(w);
+    };
+    const done = foot.querySelector('[data-done]');
+    if (done) done.onclick = () => w.close();
+    const save = foot.querySelector('[data-save]');
+    if (save) save.onclick = () => {
+      const entries = Object.keys(state).map(k => ({ studentId: k, status: state[k].status, note: state[k].status === 'H' ? '' : state[k].note, lateMinutes: state[k].lateMinutes }));
+      w.busy = true;
+      UI.busy(save, async () => {
+        let r;
+        try { r = await rpc('latt.save', Object.assign({ entries }, w.key)); }
+        catch (err) { w.busy = false; UI.err(err); return; }
+        w.busy = false; w.saved = true;
+        LessonAtt.savedToast(r);
+        w.close();
+      });
+    };
+  }
+};
 </script>
 
   <script>
