@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.5.0-202612061037">
+  <meta name="sh-build" content="3.6.1-202612061106">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -421,7 +421,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.5.0'; </script>
+  <script>window.APP_VERSION = '3.6.1'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -4809,6 +4809,102 @@ App.register('soal/paket/:id', 'Paket Soal', (v, id) => { SoalB.sub = SoalB.last
 .pt-empty{background:#fff;border:1px dashed #cfd6e0;border-radius:16px;padding:22px;color:#56657a;font-size:15px;text-align:center}
 .pt-off{max-width:480px;margin:18vh auto;padding:28px;text-align:center}
 @media (max-width:640px){.pt-nav{display:none}.pt-hero .pt-wrap{padding-top:34px;padding-bottom:40px}.pt-ppdb{padding:22px}.pt-ppdb h2{font-size:24px}}
+/* ---- Tema MODERN (emerald + emas), dipilih lewat setting PORTAL_THEME ---- */
+.pm{background:#f4f6f8}
+.pm [id^="pt-"]{scroll-margin-top:84px}
+.pm a{color:#065f46}.pm a:hover{color:#064e3b}
+.pm .pt-wrap{max-width:1240px;padding-left:24px;padding-right:24px}
+.pm-top{background:#fff;border-bottom:1px solid #e4e8ee;position:sticky;top:0;z-index:5}
+.pm-top .pt-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding-top:12px;padding-bottom:12px}
+.pm .pt-logo{background:#065f46}.pm .pt-logo svg{stroke:#f2c14e}
+.pm .pt-name{color:#065f46}
+.pm-sub{font-size:11px;font-weight:600;letter-spacing:.08em;color:#56657a;text-transform:uppercase}
+.pm .pt-nav{margin-left:auto;gap:2px 20px}.pm .pt-nav a{color:#334155;font-size:14px}.pm .pt-nav a:hover{color:#065f46}
+.pm .pt-btn{border-radius:10px;font-weight:700;transition:filter .15s}
+.pm .pt-btn:hover{filter:brightness(1.08)}
+.pm .pt-btn.em{background:#065f46;color:#fff}
+.pm .pt-btn.gold{background:#d4a12a;color:#3a2500;font-weight:800}
+.pm .pt-btn.ghost{background:#fff;color:#6e5208;border:2px solid #d4a12a}
+.pm .pt-btn.glass{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.5)}
+.pm-hero{background:#fff}
+.pm-hero .pm-hero-in{display:flex;flex-wrap:wrap;gap:40px;align-items:center;padding-top:56px;padding-bottom:36px}
+.pm-hero-txt{flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:20px;align-items:flex-start}
+.pm-kicker{background:#fbf3dc;color:#6e5208;font-weight:700;font-size:12px;letter-spacing:.06em;padding:8px 14px;border-radius:999px}
+.pm-hero h1{margin:0;font-size:clamp(32px,4.6vw,50px);line-height:1.12;font-weight:800;color:#065f46;letter-spacing:-.01em}
+.pm-hero h1 span{color:#a97c0e}
+.pm-bar{width:64px;height:4px;border-radius:4px;background:#d4a12a}
+.pm-hero p{margin:0;font-size:16px;line-height:1.7;color:#475569;max-width:540px}
+.pm-media{flex:1 1 420px;min-width:0;min-height:340px;border-radius:24px;overflow:hidden;background:#065f46;position:relative;display:flex}
+.pm-media img{width:100%;height:100%;min-height:340px;object-fit:cover;display:block}
+.pm-media figcaption{position:absolute;left:16px;bottom:16px;background:#fff;color:#065f46;font-weight:700;font-size:13px;padding:7px 12px;border-radius:9px;max-width:calc(100% - 32px)}
+.pm-motto{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:36px;color:#fff;background:radial-gradient(circle at 85% 15%,rgba(242,193,78,.28),transparent 45%),#065f46}
+.pm-motto .pt-logo{width:56px;height:56px;border-radius:16px;background:rgba(255,255,255,.1)}
+.pm-motto b{font-size:24px;line-height:1.3}
+.pm-motto span{color:#d1fae5;font-size:15px;line-height:1.6}
+.pm-vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;padding-bottom:48px}
+.pm-val{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#f4f6f8}
+.pm-val i{width:38px;height:38px;flex:none;border-radius:10px;background:#065f46;color:#f2c14e;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:15px}
+.pm-val b{font-size:14px;color:#065f46}
+.pm-sec{padding-top:72px;padding-bottom:72px}
+.pm-white{background:#fff}
+.pm-head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:28px}
+.pm-eyebrow{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;letter-spacing:.1em;color:#56657a;margin-bottom:10px;text-transform:uppercase}
+.pm-eyebrow b{background:#065f46;color:#fff;padding:3px 8px;border-radius:6px}
+.pm-h2{margin:0;font-size:clamp(26px,3vw,34px);line-height:1.2;font-weight:800;color:#065f46}
+.pm-lead{margin:0;max-width:440px;font-size:15px;line-height:1.7;color:#475569}
+.pm-majors{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:24px}
+.pm-major{background:#fff;border:1px solid #e4e8ee;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s}
+.pm-major:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(6,95,70,.14)}
+.pm-major-top{height:92px;background:#e7f6ef}
+.pm-major-top.alt{background:#fbf3dc}
+.pm-major-img{display:block;width:100%;height:200px;object-fit:cover;background:#e7f6ef}
+.pm-major-b{padding:0 24px 24px;position:relative;display:flex;flex-direction:column;gap:8px}
+.pm-code{width:56px;height:56px;margin-top:-28px;border-radius:50%;border:4px solid #fff;background:#047857;color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.pm-code.alt{background:#a97c0e}
+.pm-major h3{margin:6px 0 0;font-size:20px;font-weight:800;color:#065f46}
+.pm .pm-major .pt-body{font-size:14px;color:#475569}
+.pm-news{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.pm-news-col{flex:2 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.pm-side{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.pm-pin{background:#065f46;color:#fff;border-radius:20px;padding:30px;display:flex;flex-direction:column;gap:12px}
+.pm-badges{display:flex;gap:8px;flex-wrap:wrap}
+.pm-badges span{font-weight:600;font-size:12px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14)}
+.pm-badges span.g{background:#d4a12a;color:#3a2500;font-weight:800}
+.pm-pin h3{margin:0;font-size:24px;line-height:1.3;font-weight:800}
+.pm .pm-pin .pt-body{color:#d1fae5}
+.pm .pm-pin .pt-more{color:#f2c14e}
+.pm-pin-date{font-size:13px;color:#a7f3d0;font-weight:600}
+.pm-card{background:#f4f6f8;border-radius:18px;padding:20px;display:flex;gap:16px;align-items:flex-start}
+.pm-date{width:62px;flex:none;border-radius:14px;background:#065f46;color:#fff;text-align:center;padding:10px 0}
+.pm-date b{display:block;font-size:22px;line-height:1}.pm-date span{display:block;font-size:12px;font-weight:700;color:#f2c14e;margin-top:4px}
+.pm-card .pt-cat{color:#a97c0e}
+.pm-card h3{font-size:17px;line-height:1.4;margin:4px 0 6px;color:#065f46}
+.pm .pt-more{color:#065f46}
+.pm .pt-chip{border-radius:10px;min-height:42px}
+.pm .pt-chip[aria-pressed="true"]{background:#065f46;border-color:#065f46}
+.pm-side h3{margin:0;font-size:19px;font-weight:800;color:#065f46}
+.pm-ag{background:#f4f6f8;border-radius:16px;padding:14px;display:flex;gap:14px;align-items:center}
+.pm-ag .pm-date{width:56px;padding:8px 0}.pm-ag .pm-date b{font-size:20px}
+.pm-ag-t{font-weight:800;color:#065f46;line-height:1.35}
+.pm-ag-p{font-size:13px;color:#56657a;margin-top:3px}
+.pm-dash{border:2px dashed #b9dfcd;border-radius:18px;padding:22px;color:#56657a;font-size:14px;line-height:1.6;background:transparent}
+.pm-gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+.pm-gal figure{margin:0;position:relative;height:200px;border-radius:16px;overflow:hidden;background:#e7f6ef}
+.pm-gal img{width:100%;height:100%;object-fit:cover;display:block}
+.pm-gal figcaption{position:absolute;left:12px;right:12px;bottom:12px;justify-self:start}
+.pm-gal figcaption span{display:inline-block;background:#fff;color:#065f46;font-weight:700;font-size:12.5px;padding:6px 10px;border-radius:8px;line-height:1.4}
+.pm-ppdb{background:#065f46;color:#fff}
+.pm-ppdb .pt-wrap{display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:space-between;padding-top:60px;padding-bottom:60px}
+.pm-ppdb h2{margin:8px 0 10px;font-size:clamp(26px,3vw,34px);line-height:1.25;font-weight:800}
+.pm-ppdb p{margin:0;font-size:15px;line-height:1.7;color:#d1fae5;white-space:pre-line;max-width:620px}
+.pm-ppdb small{font-size:12px;font-weight:700;letter-spacing:.1em;color:#f2c14e}
+.pm-foot{background:#053b2d;color:#cfe9dd}
+.pm-foot .pt-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:32px;padding-top:56px;padding-bottom:28px}
+.pm-foot b{color:#fff}
+.pm .pm-foot a{color:#cfe9dd}.pm .pm-foot a:hover{color:#fff}
+.pm-foot .col{display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.6}
+.pm-copy{border-top:1px solid rgba(255,255,255,.12);font-size:13px;color:#8fbfa9;padding:18px 0 28px}
+@media (max-width:760px){.pm-top{position:static}.pm [id^="pt-"]{scroll-margin-top:0}.pm .pt-nav{display:none}.pm-hero .pm-hero-in{padding-top:34px}.pm-sec{padding-top:48px;padding-bottom:48px}.pm .pt-wrap{padding-left:18px;padding-right:18px}.pm-pin{padding:22px}.pm-media,.pm-media img{min-height:240px}}
 </style>
 <script>
 /* =====================================================================
@@ -4872,6 +4968,7 @@ const Portal = {
   },
 
   render(root) {
+    if (Portal.data.theme === 'MODERN') return Portal.renderModern(root);
     const d = Portal.data, s = d.school, c = d.contact || {}, pp = d.ppdb || {};
     const pinned = d.news.find(n => n.isPinned);
     const cats = Portal.CATS.filter(x => x[0] === 'SEMUA' || d.news.some(n => n.category === x[0]));
@@ -4930,6 +5027,11 @@ const Portal = {
         <div style="flex:1 1 220px;font-size:13.5px;line-height:1.7;color:#9fb0c7">Isi portal ini diterbitkan oleh pihak sekolah melalui aplikasi SMART HEADMASTER.<div style="margin-top:12px">${Portal.enterBtn('em')}</div></div>
       </div></footer>
     </div>`;
+    Portal.bind(root);
+  },
+
+  /* Pasang event bersama (dipakai tema Klasik & Modern). */
+  bind(root) {
     root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { Portal.cat = b.dataset.cat; Portal.render(root); const el = document.getElementById('pt-news'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     root.querySelectorAll('[data-more]').forEach(b => b.onclick = () => {
       const p = b.previousElementSibling; const open = p.classList.toggle('pt-clamp');
@@ -4939,6 +5041,89 @@ const Portal = {
     const po = Portal.opts;
     root.querySelectorAll('[data-wali]').forEach(b => b.onclick = () => Wali.front(root, { back: () => Portal.front(root, po) }));
     root.querySelectorAll('a[href^="#pt-"]').forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.getAttribute('href').substr(1)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  },
+
+  /* ---------- Tema MODERN: emerald + emas (data sama dengan Klasik, tanpa angka statistik) ---------- */
+  /* Motto sekolah berbentuk daftar (Disiplin, Berkarakter, … dan Mandiri) → cip nilai. Selain itu → kosong. */
+  values(tag) {
+    const parts = String(tag || '').replace(/[.!]+$/, '').split(/\s*(?:,|&|\bdan\b)\s*/i).map(x => x.trim()).filter(Boolean);
+    return parts.length >= 2 && parts.length <= 6 && parts.every(x => x.length >= 3 && x.length <= 24 && x.split(' ').length <= 3) ? parts : [];
+  },
+  majorCode(name) {
+    const w = String(name || '').split(/\s+/).filter(x => x.length > 2 && !/^(dan|the|of)$/i.test(x));
+    return (w.length > 1 ? w.map(x => x[0]).join('') : (w[0] || name || '?')).substr(0, 3).toUpperCase();
+  },
+  dateTile(s) { const b = Portal.dateBox(s); return '<div class="pm-date"><b>' + b.d + '</b><span>' + esc(b.m.charAt(0) + b.m.substr(1).toLowerCase()) + '</span></div>'; },
+  bodyHtml(text) {
+    const long = (text || '').length > 220;
+    return '<p class="pt-body' + (long ? ' pt-clamp' : '') + '">' + esc(text) + '</p>' + (long ? '<button type="button" class="pt-more" data-more>Baca selengkapnya</button>' : '');
+  },
+
+  renderModern(root) {
+    const d = Portal.data, s = d.school, c = d.contact || {}, pp = d.ppdb || {};
+    const pinned = d.news.find(n => n.isPinned);
+    const cats = Portal.CATS.filter(x => x[0] === 'SEMUA' || d.news.some(n => n.category === x[0]));
+    if (!cats.some(x => x[0] === Portal.cat)) Portal.cat = 'SEMUA';
+    const list = d.news.filter(n => n !== pinned && (Portal.cat === 'SEMUA' || n.category === Portal.cat));
+    const wa = c.wa ? Portal.webUrl('wa.me', '/' + c.wa) : '';
+    const ppdbOn = pp.open, vals = Portal.values(s.tagline);
+    const hero = d.heroImage ? { imageUrl: d.heroImage, title: '' } : d.gallery[0];
+    let no = 0; const eyebrow = t => '<div class="pm-eyebrow"><b>' + String(++no).padStart(2, '0') + '</b>' + t + '</div>';
+    const wali = d.wali && typeof Wali !== 'undefined';
+    const pinCard = n => '<article class="pm-pin"><div class="pm-badges"><span class="g">DISEMATKAN</span><span>' + esc(Portal.catLabel(n.category)) + '</span></div>' +
+      '<h3>' + esc(n.title) + '</h3>' + Portal.bodyHtml(n.body) + '<div class="pm-pin-date">' + fDate(n.date, true) + '</div></article>';
+    const card = n => '<article class="pm-card">' + Portal.dateTile(n.date) + '<div style="min-width:0;flex:1"><div class="pt-cat">' + esc(Portal.catLabel(n.category)) + '</div><h3>' + esc(n.title) + '</h3>' + Portal.bodyHtml(n.body) + '</div></article>';
+    const majors = d.majors.length ? `<section class="pt-wrap pm-sec" id="pt-majors" aria-label="Program keahlian">
+        <div class="pm-head"><div>${eyebrow('Program keahlian')}<h2 class="pm-h2">Pilihan Program Keahlian</h2></div>
+          <p class="pm-lead">Program keahlian yang dibuka di ${esc(s.name)}.</p></div>
+        <div class="pm-majors">${d.majors.map((m, i) => '<article class="pm-major">' + (m.photo ? '<img class="pm-major-img" src="' + esc(m.photo) + '" alt="Kegiatan ' + esc(m.name) + '" loading="lazy" referrerpolicy="no-referrer">' : '<div class="pm-major-top' + (i % 2 ? ' alt' : '') + '"></div>') + '<div class="pm-major-b"><div class="pm-code' + (i % 2 ? ' alt' : '') + '">' + esc(Portal.majorCode(m.name)) + '</div><h3>' + esc(m.name) + '</h3>' +
+          (m.description || m.vision ? '<p class="pt-body">' + esc(m.description || m.vision) + '</p>' : '') + (m.competencies ? '<p class="pt-sub" style="margin:0">' + esc(m.competencies) + '</p>' : '') + '</div></article>').join('')}</div></section>` : '';
+    const news = `<section class="pm-white" id="pt-news" aria-label="Pengumuman dan agenda"><div class="pt-wrap pm-sec">
+        <div class="pm-head"><div>${eyebrow('Pengumuman &amp; agenda')}<h2 class="pm-h2">Kabar Terbaru dari Sekolah</h2></div>
+          ${cats.length > 2 ? '<div class="pt-row" role="group" aria-label="Saring kategori" style="gap:8px">' + cats.map(x => '<button type="button" class="pt-chip" data-cat="' + x[0] + '" aria-pressed="' + (Portal.cat === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' : ''}</div>
+        <div class="pm-news">
+          <div class="pm-news-col">${pinned ? pinCard(pinned) : ''}
+            ${list.length ? list.map(card).join('') : (pinned && Portal.cat === 'SEMUA' ? '' : '<div class="pm-dash">' + (d.news.length ? 'Tidak ada pengumuman pada kategori ini.' : 'Belum ada pengumuman.') + '</div>')}</div>
+          <aside class="pm-side" id="pt-agenda" aria-label="Agenda"><h3>Agenda Terdekat</h3>
+            ${d.agenda.length ? d.agenda.map(a => '<div class="pm-ag">' + Portal.dateTile(a.date) + '<div style="min-width:0"><div class="pm-ag-t">' + esc(a.title) + '</div><div class="pm-ag-p">' + esc(Portal.range(a.date, a.endDate)) + (a.place ? ' · ' + esc(a.place) : '') + '</div></div></div>').join('')
+              : '<div class="pm-dash">Belum ada agenda terdekat.</div>'}</aside>
+        </div></div></section>`;
+    const gallery = d.gallery.length ? `<section class="pt-wrap pm-sec" aria-label="Galeri">${eyebrow('Prestasi &amp; galeri')}<h2 class="pm-h2" style="margin-bottom:28px">Momen di Sekolah</h2>
+        <div class="pm-gal">${d.gallery.map(g => '<figure><img src="' + esc(g.imageUrl) + '" alt="' + esc(g.title) + '" loading="lazy" referrerpolicy="no-referrer"><figcaption><span>' + esc(g.title) + '</span></figcaption></figure>').join('')}</div></section>` : '';
+    root.innerHTML = `<div class="pt pm">
+      <header class="pm-top"><div class="pt-wrap">
+        <div class="pt-brand" style="flex:0 1 auto"><div class="pt-logo">${Portal.logo}</div><div style="min-width:0"><div class="pt-name">${esc(s.name)}</div><div class="pm-sub">${esc(s.city || 'Portal informasi sekolah')}</div></div></div>
+        <nav class="pt-nav" aria-label="Menu portal">${d.majors.length ? '<a href="#pt-majors">Program</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-contact">Kontak</a></nav>
+        ${Portal.enterBtn('em')}
+      </div></header>
+      <section class="pm-hero">
+        <div class="pt-wrap pm-hero-in">
+          <div class="pm-hero-txt">
+            <span class="pm-kicker">${ppdbOn ? 'PENERIMAAN SISWA BARU ' + esc(pp.year || '') + ' DIBUKA' : 'PORTAL RESMI SEKOLAH'}</span>
+            <h1>Kabar sekolah, <span>langsung</span> dari sumbernya.</h1>
+            <div class="pm-bar"></div>
+            <p>Pengumuman, agenda kegiatan, dan informasi pendaftaran siswa baru ${esc(s.name)}, diperbarui oleh pihak sekolah.</p>
+            <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Info PPDB ' + esc(pp.year || '') + '</a>' : '<a class="pt-btn em" href="#pt-news">Lihat Pengumuman</a>'}${d.majors.length ? '<a class="pt-btn ghost" href="#pt-majors">Program Keahlian</a>' : ''}${wali ? '<button type="button" class="pt-btn ghost" data-wali>Portal Wali (orang tua)</button>' : ''}</div>
+          </div>
+          <figure class="pm-media" style="margin:0">${hero ? '<img src="' + esc(hero.imageUrl) + '" alt="' + esc(hero.title || ('Foto ' + s.name)) + '" referrerpolicy="no-referrer">' + (hero.title ? '<figcaption>' + esc(hero.title) + '</figcaption>' : '')
+            : '<div class="pm-motto"><div class="pt-logo">' + Portal.logo + '</div><b>' + esc(s.name) + '</b><span>' + esc(s.tagline || s.address || 'Portal informasi resmi sekolah') + '</span></div>'}</figure>
+        </div>
+        ${vals.length ? '<div class="pt-wrap"><div class="pm-vals">' + vals.map(v => '<div class="pm-val"><i>' + esc(v.charAt(0).toUpperCase()) + '</i><b>' + esc(v) + '</b></div>').join('') + '</div></div>' : '<div style="height:20px"></div>'}
+      </section>
+      ${majors}${news}${gallery}
+      ${ppdbOn ? `<section class="pm-ppdb" id="pt-ppdb" aria-label="PPDB"><div class="pt-wrap">
+          <div style="flex:1 1 460px;min-width:0"><small>PPDB ${esc(pp.year || '')}</small><h2>Pendaftaran siswa baru sudah dibuka</h2>
+            <p>${esc(pp.info || 'Hubungi Tata Usaha sekolah untuk informasi syarat dan jadwal pendaftaran.')}</p></div>
+          <div class="pt-row">${pp.formUrl ? '<a class="pt-btn gold" href="' + esc(pp.formUrl) + '" target="_blank" rel="noopener">Daftar Sekarang</a>' : ''}${wa ? '<a class="pt-btn glass" href="' + esc(wa) + '" target="_blank" rel="noopener">Tanya via WhatsApp</a>' : ''}</div>
+        </div></section>` : ''}
+      <footer class="pm-foot" id="pt-contact"><div class="pt-wrap">
+        <div class="col"><b style="font-size:17px">${esc(s.name)}</b><span>${esc(s.address)}</span>${s.tagline ? '<span style="opacity:.85"><i>' + esc(s.tagline) + '</i></span>' : ''}</div>
+        <div class="col"><b>Navigasi</b>${d.majors.length ? '<a href="#pt-majors">Program keahlian</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}</div>
+        <div class="col"><b>Kontak</b>${wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp Tata Usaha</a>' : ''}${c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''}${c.mapsUrl ? '<a href="' + esc(c.mapsUrl) + '" target="_blank" rel="noopener">Lokasi di Google Maps</a>' : ''}${!wa && !c.email && !c.mapsUrl ? '<span>Datang langsung ke kantor Tata Usaha.</span>' : ''}</div>
+        <div class="col"><b>Untuk guru &amp; staf</b><span>Masuk ke SMART HEADMASTER untuk absensi, nilai, dan administrasi sekolah.</span><div>${Portal.enterBtn('gold')}</div></div>
+      </div><div class="pt-wrap"><div class="pm-copy">© ${String(d.today || '').substr(0, 4) || new Date().getFullYear()} ${esc(s.name)} · Isi diterbitkan oleh pihak sekolah.</div></div></footer>
+    </div>`;
+    Portal.bind(root);
   }
 };
 
@@ -4976,6 +5161,14 @@ const PortalAdmin = {
         <div class="field"><label for="pa-em">Email sekolah</label><input class="input" id="pa-em" name="PORTAL_EMAIL" type="email" value="${esc(v.PORTAL_EMAIL)}"></div>
         <div class="field"><label for="pa-map">Tautan Google Maps lokasi sekolah</label><input class="input" id="pa-map" name="PORTAL_MAPS_URL" value="${esc(v.PORTAL_MAPS_URL)}" placeholder="diawali https:"></div>
         <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend style="font-weight:700;font-size:14px;margin-bottom:8px">Tampilan portal</legend>
+          <div class="row wrap" style="gap:10px">${[['KLASIK', 'Klasik', 'Navy, tampilan awal'], ['MODERN', 'Modern', 'Emerald + emas']].map(t =>
+            '<label class="card card-pad row" style="gap:10px;flex:1 1 200px;cursor:pointer;padding:12px 14px;margin:0"><input type="radio" name="PORTAL_THEME" value="' + t[0] + '" ' + ((String(v.PORTAL_THEME || 'KLASIK').toUpperCase() === t[0]) ? 'checked' : '') + '>' +
+            '<span style="display:inline-block;width:26px;height:26px;border-radius:8px;flex:none;background:' + (t[0] === 'MODERN' ? 'linear-gradient(135deg,#065f46 55%,#d4a12a 55%)' : 'linear-gradient(135deg,#0f1e3d 55%,#10b981 55%)') + '"></span><span><b>' + t[1] + '</b><br><span class="tiny faint">' + t[2] + '</span></span></label>').join('')}</div>
+          <div class="tiny faint" style="margin-top:6px">Isi portal sama untuk kedua tampilan. Bisa diganti kapan saja, termasuk kembali ke Klasik.</div></fieldset>
+        <div class="field"><label for="pa-hero">Foto utama portal (tampilan Modern)</label><input class="input" id="pa-hero" name="PORTAL_HERO_URL" value="${esc(v.PORTAL_HERO_URL)}" placeholder="tempel tautan Google Drive atau diawali https:">
+          <div class="tiny faint" style="margin-top:4px">Foto besar di bagian atas portal, mis. siswa di depan gedung sekolah. Di Google Drive: Bagikan → Siapa saja yang memiliki link → Salin link. Kosongkan untuk memakai foto Galeri terbaru. Foto tiap program keahlian diisi di Master Data → Jurusan.</div></div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:4px 0">
         <label class="switch"><input type="checkbox" name="PORTAL_PPDB_OPEN" ${on(v.PORTAL_PPDB_OPEN) ? 'checked' : ''}>Tampilkan kartu "Pendaftaran siswa baru dibuka"</label>
         <div class="field"><label for="pa-pi">Keterangan PPDB (syarat, kuota, jadwal)</label><textarea class="input" id="pa-pi" name="PORTAL_PPDB_INFO" rows="4" maxlength="1000">${esc(v.PORTAL_PPDB_INFO)}</textarea></div>
         <div class="field"><label for="pa-pf">Tautan formulir pendaftaran</label><input class="input" id="pa-pf" name="PORTAL_PPDB_FORM_URL" value="${esc(v.PORTAL_PPDB_FORM_URL)}" placeholder="diawali https:, mis. Google Form"></div>
@@ -4998,8 +5191,9 @@ const PortalAdmin = {
     f.onsubmit = e => {
       e.preventDefault();
       const values = {};
-      ['PORTAL_WA', 'PORTAL_EMAIL', 'PORTAL_MAPS_URL', 'PORTAL_PPDB_INFO', 'PORTAL_PPDB_FORM_URL'].forEach(k => values[k] = f[k].value.trim());
+      ['PORTAL_WA', 'PORTAL_EMAIL', 'PORTAL_MAPS_URL', 'PORTAL_PPDB_INFO', 'PORTAL_PPDB_FORM_URL', 'PORTAL_HERO_URL'].forEach(k => values[k] = f[k].value.trim());
       values.PORTAL_ENABLED = f.PORTAL_ENABLED.checked; values.PORTAL_PPDB_OPEN = f.PORTAL_PPDB_OPEN.checked;
+      const th = f.querySelector('input[name=PORTAL_THEME]:checked'); values.PORTAL_THEME = th ? th.value : 'KLASIK';
       UI.busy(f.querySelector('button[type=submit]'), async () => {
         try { await rpc('portal.settingsSave', { values }); UI.toast('Pengaturan portal disimpan.', 'ok'); App.route(true); }
         catch (err) { UI.err(err); }
