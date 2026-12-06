@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.10.0-202612061627">
+  <meta name="sh-build" content="3.10.1-202612061705">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.10.0'; </script>
+  <script>window.APP_VERSION = '3.10.1'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -4143,8 +4143,8 @@ const Iuran = {
   /* ---------- Pembayaran ---------- */
   students(box) {
     const d = Iuran.d;
-    if (!d.classes.some(c => c.id === Iuran.classId)) Iuran.classId = (d.classes[0] || {}).id || '';
-    box.innerHTML = '<div class="toolbar"><select class="input" data-cls aria-label="Kelas">' + d.classes.map(c => '<option value="' + esc(c.id) + '"' + (c.id === Iuran.classId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select><div class="input-icon search">' + icon('search') + '<input class="input" data-q placeholder="Cari nama atau NIS" value="' + esc(Iuran.q) + '"></div></div><div class="card" data-list></div>';
+    if (Iuran.classId !== 'TIDAK_AKTIF' && !d.classes.some(c => c.id === Iuran.classId)) Iuran.classId = (d.classes[0] || {}).id || '';
+    box.innerHTML = '<div class="toolbar"><select class="input" data-cls aria-label="Kelas">' + d.classes.map(c => '<option value="' + esc(c.id) + '"' + (c.id === Iuran.classId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '<option value="TIDAK_AKTIF"' + (Iuran.classId === 'TIDAK_AKTIF' ? ' selected' : '') + '>Keluar/lulus belum lunas</option></select><div class="input-icon search">' + icon('search') + '<input class="input" data-q placeholder="Cari nama atau NIS" value="' + esc(Iuran.q) + '"></div></div><div class="card" data-list></div>';
     const load = async () => {
       const list = box.querySelector('[data-list]'), q = Iuran.q.length >= 3 ? Iuran.q : '', stamp = q + '|' + Iuran.classId;
       list.dataset.s = stamp; list.innerHTML = UI.skeleton(6);
@@ -4227,7 +4227,7 @@ const Iuran = {
   },
 
   cancel(r, after) {
-    const m = UI.modal({ title: 'Batalkan pembayaran ' + r.number, size: 'narrow', body: '<p style="margin:0 0 10px">' + rupiah(r.total) + ' dari ' + esc(r.name) + ' akan dibatalkan, termasuk di buku kas.</p><div class="field"><label>Alasan</label><input class="input" data-r maxlength="200"></div>', footer: '<button class="btn" data-no>Tidak</button><button class="btn danger" data-yes data-busy="Membatalkan…">Batalkan pembayaran</button>' });
+    const m = UI.modal({ title: 'Batalkan pembayaran ' + r.number, size: 'narrow', body: '<p style="margin:0 0 10px">' + rupiah(r.total) + ' dari ' + esc(r.name) + ' akan dibatalkan, termasuk di buku kas. Kepala Sekolah akan diberi tahu.</p><div class="field"><label>Alasan</label><input class="input" data-r maxlength="200"></div>', footer: '<button class="btn" data-no>Tidak</button><button class="btn danger" data-yes data-busy="Membatalkan…">Batalkan pembayaran</button>' });
     m.querySelector('[data-no]').onclick = () => m.close();
     m.querySelector('[data-yes]').onclick = e => UI.busy(e.currentTarget, async () => {
       try { await rpc('fee.cancel', { transactionId: r.transactionId, reason: m.querySelector('[data-r]').value }); UI.toast('Pembayaran dibatalkan.', 'ok'); m.close(); after(); } catch (err) { UI.err(err); }
@@ -6686,7 +6686,7 @@ const Cbt = {
           <li>Jangan pindah aplikasi, membuka tab lain, atau keluar dari layar penuh. Setiap kejadian tercatat di layar pengawas.</li>
           ${e.maxViolations ? '<li>Setiap <b>' + esc(e.maxViolations) + ' pelanggaran</b>, ujianmu terkunci sampai dibuka pengawas.</li>' : ''}
           <li>Matikan notifikasi dan pastikan baterai cukup.</li>
-          <li>Jawaban tersimpan sendiri. Bila internet putus, terus kerjakan.</li></ul>
+          <li>Jawaban tersimpan sendiri. Bila internet putus, terus kerjakan, tetapi sambungkan lagi sebelum waktu habis.</li></ul>
         ${e.needToken ? '<div class="cb-f"><label for="cb-code">Token ujian (dari pengawas)</label><input class="cb-in cb-code" id="cb-code" maxlength="6" autocapitalize="characters" autocomplete="off" required></div>' : ''}
         <button class="cb-btn em full" type="submit" style="margin-top:16px">${e.state === 'LANJUT' ? 'Lanjutkan' : 'Mulai mengerjakan'}</button></form>
       <button type="button" class="cb-btn full" id="cb-cancel" style="margin-top:12px">Batal</button></div></div>`;
@@ -6832,9 +6832,13 @@ const Cbt = {
       const was = x.status, hadFail = x.fails;
       x.fails = 0; x.status = r.status; x.violations = r.violations; x.end = performance.now() + r.remainingMs;
       x.events = x.events.filter(e => !evs.some(y => y.i === e.i));
-      if (p.answers && rev === x.rev && was === 'BERJALAN') x.dirty = false;
+      if (p.answers && rev === x.rev && (r.saved === undefined ? was === 'BERJALAN' : r.saved)) x.dirty = false;
       Cbt.keep();
-      if (r.status === 'SELESAI') return Cbt.finish(r);
+      if (r.status === 'SELESAI') {
+        if (!x.dirty || x.flushed) return Cbt.finish(r);
+        // Ujian diakhiri pengawas: kirim sekali lagi jawaban yang belum sempat tersimpan
+        x.flushed = true; x.sending = true; x.auto = false; retry = 300; Cbt.cover(); return;
+      }
       if (x.auto && r.remainingMs > 5000) { x.auto = false; x.sending = false; }
       if (x.sending && r.status === 'TERKUNCI' && !x.auto) x.sending = false;
       if (x.sending) retry = 3000;
@@ -6854,9 +6858,11 @@ const Cbt = {
   },
   finish(r) {
     const x = Cbt.ex; x.done = true; Cbt.unguard();
-    try { localStorage.removeItem('sh_' + Cbt.key()); } catch (e) {}
+    const lost = x.dirty; // jawaban terakhir tidak diterima server: salinan di perangkat dipertahankan
+    if (!lost) { try { localStorage.removeItem('sh_' + Cbt.key()); } catch (e) {} }
     const title = x.d.title; Cbt.ex = null;
     Cbt.root().innerHTML = '<div class="cb"><div class="cb-login" style="text-align:center"><h1>Ujian selesai</h1><p class="cb-note">Jawaban ' + esc(title) + ' sudah diterima sekolah.</p>' +
+      (lost ? '<div class="cb-msg" role="alert" style="text-align:left"><b>Sebagian jawaban terakhirmu belum diterima.</b> Jawaban itu masih ada di perangkat ini. Segera lapor pengawas dan minta ujianmu dibuka lagi, lalu lanjutkan di perangkat yang sama.</div>' : '') +
       (r.showScore ? '<div class="cb-card"><p class="cb-note">' + (r.score !== '' && r.score !== null ? 'Nilaimu' : 'Nilai') + '</p><div style="font-size:' + (r.score !== '' && r.score !== null ? '48px' : '18px') + ';font-weight:800">' + (r.score !== '' && r.score !== null ? esc(r.score) : 'Menunggu koreksi uraian oleh guru') + '</div></div>' : '') +
       '<button class="cb-btn em full" id="cb-home" style="margin-top:16px">Daftar ujian</button><button class="cb-btn full" id="cb-out" style="margin-top:10px">Keluar</button></div></div>';
     $('#cb-home').onclick = () => Cbt.loadHome(); $('#cb-out').onclick = () => Cbt.logout();
@@ -7102,7 +7108,7 @@ const CbtAdmin = {
       run ? ['device', 'Ganti perangkat', 'HP rusak/pindah komputer. Siswa masuk lagi dengan token.'] : null,
       run ? ['time', 'Tambah 10 menit', ''] : null,
       run ? ['finish', 'Kumpulkan paksa', 'Jawaban terakhir yang tersimpan dinilai.'] : null,
-      r.status === 'SELESAI' ? ['reopen', 'Buka lagi 10 menit', 'Untuk siswa yang tidak sengaja mengumpulkan.'] : null,
+      r.status === 'SELESAI' ? ['reopen', 'Buka lagi 10 menit', 'Untuk siswa yang tidak sengaja mengumpulkan, atau yang jawaban terakhirnya belum diterima.'] : null,
       ['pin', 'Buat PIN baru', 'PIN lama tidak berlaku lagi.']
     ].filter(Boolean);
     const m = UI.modal({ title: r.name, size: 'narrow', footer: false, body: (r.log.length ? '<p class="small muted" style="margin:0 0 12px">' + r.log.map(x => esc(x.t) + ' ' + esc(CbtAdmin.EV[x.k] || x.k)).join('<br>') + '</p>' : '') +
