@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.9.0-202612061551">
+  <meta name="sh-build" content="3.9.1-202612061608">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.9.0'; </script>
+  <script>window.APP_VERSION = '3.9.1'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -2525,7 +2525,7 @@ const Programs = {
       <div class="row wrap">${d.canEdit ? '<button class="btn" id="pd-edit">' + icon('edit', 'sm') + 'Ubah program</button>' : ''}${App.can('tasks', 'create') ? '<button class="btn" id="pd-task">' + icon('kanban', 'sm') + 'Buat tugas</button>' : ''}</div></div>
       <div class="dash-grid" style="margin-top:0">
         <div class="card card-pad span-4"><div class="small muted">Progres</div><div style="font-size:38px;font-weight:800">${p.progress || 0}%</div>${UI.progress(p.progress, p.expected, p.effectiveStatus === 'TERLAMBAT' ? 'red' : '')}<div class="tiny muted mt">Seharusnya ${p.expected}% menurut waktu berjalan${acts.length ? ' · dihitung otomatis dari kegiatan' : ''}.</div>
-          <div class="small muted mt">Anggaran</div><div><b>${rupiah(p.budget)}</b></div><div class="small muted mt">Tim pelaksana</div><div class="small">${esc((p.teamNames || []).join(', ') || '—')}</div></div>
+          ${Programs.funds(p, d.funds)}<div class="small muted mt">Tim pelaksana</div><div class="small">${esc((p.teamNames || []).join(', ') || '—')}</div></div>
         <div class="card card-pad span-8"><div class="form-grid">
           ${[['Deskripsi', p.description], ['Tujuan', p.objective], ['Target', p.target], ['Indikator keberhasilan', p.successIndicator], ['Kendala', p.obstacles], ['Tindak lanjut', p.followUp], ['Evaluasi hasil', p.evaluation]].map(x => '<div class="field"><label>' + x[0] + '</label><div style="white-space:pre-line">' + esc(x[1] || '—') + '</div></div>').join('')}
           ${p.docUrl ? '<div class="field"><label>Dokumentasi</label><a target="_blank" rel="noopener" href="' + esc(p.docUrl) + '">Buka tautan</a></div>' : ''}</div></div>
@@ -2539,6 +2539,15 @@ const Programs = {
     const tk = $('#pd-task'); if (tk) tk.onclick = () => Tasks.form(null, { programId: p.id, title: '' });
     const ac = $('#pd-act'); if (ac) ac.onclick = () => Entity.form('activities', { programId: p.id, startDate: p.startDate, endDate: p.endDate, sortOrder: acts.length + 1 }, { onSaved: reload });
     $$('tr[data-a]', view).forEach(tr => tr.onclick = () => d.canEdit && Entity.form('activities', acts.find(a => a.id === tr.dataset.a), { onSaved: reload }));
+  },
+  funds(p, f) {
+    if (!f) return '<div class="small muted mt">Anggaran</div><div><b>' + rupiah(p.budget) + '</b></div>';
+    const line = (l, v, red) => '<div class="row between small"><span class="muted">' + l + '</span><b' + (red ? ' style="color:var(--red)"' : '') + '>' + rupiah(v) + '</b></div>';
+    const note = f.linkedCount && Number(p.budget) && f.linked !== f.plan ? 'Pagu pos anggaran tertaut ' + rupiah(f.linked) + ', berbeda dari rencana program.' : !f.linkedCount ? 'Belum ada pos anggaran yang ditautkan ke program ini.' : '';
+    return '<div class="small muted mt">Dana program</div>' + line('Rencana', f.plan) + line('Terpakai', f.spent) + line('Sisa', f.remaining, f.remaining < 0) +
+      (f.pct === null ? '' : UI.progress(Math.min(100, f.pct), null, f.remaining < 0 ? 'red' : '')) +
+      (f.approved ? line('Disetujui, belum cair', f.approved) : '') + (f.pending ? line('Menunggu persetujuan', f.pending) : '') +
+      (note ? '<div class="tiny muted">' + note + '</div>' : '');
   },
   gantt(acts, p) {
     const s = pd(p.startDate), e = pd(p.endDate);
@@ -3663,7 +3672,7 @@ const Finance = {
       ${Dash.statCard({ label: 'Pengajuan dana', icon: 'send', value: num(s.requests.pending), sub: s.requests.approved + ' disetujui menunggu pencairan', color: s.requests.pending ? 'yellow' : 'green' })}</div>
       <div class="dash-grid">
         <div class="card span-7"><div class="card-h">${icon('bar')}<h3>Anggaran vs realisasi per bidang</h3></div><div class="card-b"><div class="chart-box"><canvas id="fn-f"></canvas></div></div></div>
-        <div class="card span-5"><div class="card-h">${icon('chart')}<h3>Penerimaan per sumber</h3></div><div class="card-b">${s.income.length ? '<div class="chart-box"><canvas id="fn-i"></canvas></div>' : UI.empty('Belum ada penerimaan', '', 'chart')}</div></div>
+        <div class="card span-5"><div class="card-h">${icon('chart')}<h3>Penerimaan per sumber${s.academicYear ? ' · ' + esc(s.academicYear) : ''}</h3></div><div class="card-b">${s.income.length ? '<div class="chart-box"><canvas id="fn-i"></canvas></div>' : UI.empty('Belum ada penerimaan', '', 'chart')}</div></div>
         <div class="card span-12"><div class="card-h">${icon('chart')}<h3>Arus kas 6 bulan</h3></div><div class="card-b"><div class="chart-box"><canvas id="fn-m"></canvas></div></div></div>
         <div class="card span-12"><div class="card-h">${icon('list')}<h3>Realisasi per pos anggaran</h3></div><div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Pos</th><th>Bidang</th><th class="num">Pagu</th><th class="num">Realisasi</th><th class="num">Sisa</th><th>Serapan</th></tr></thead><tbody>
           ${s.budgets.map(b => '<tr><td class="primary-cell" data-label="Pos">' + esc((b.code ? b.code + ' · ' : '') + b.name) + '</td><td data-label="Bidang">' + esc(lbl(b.field)) + '</td><td class="num" data-label="Pagu">' + rupiah(b.amount) + '</td><td class="num" data-label="Realisasi">' + rupiah(b.spent) + '</td><td class="num" data-label="Sisa">' + rupiah(b.remaining) + '</td><td data-label="Serapan"><div style="min-width:100px">' + UI.progress(b.pct || 0, null, b.over ? 'red' : '') + '<span class="tiny">' + pctTxt(b.pct) + '</span></div></td></tr>').join('') || '<tr><td colspan="6">' + UI.empty('Belum ada rencana anggaran', '', 'bar') + '</td></tr>'}
