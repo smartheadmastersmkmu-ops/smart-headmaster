@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.4.0-202612060731">
+  <meta name="sh-build" content="3.5.0-202612061037">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -421,7 +421,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.4.0'; </script>
+  <script>window.APP_VERSION = '3.5.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -777,6 +777,8 @@ const App = {
     this.applyTheme(store('theme') || 'auto');
     const token = sess('token');
     if (token) { this.state.token = token; this.boot().catch(() => this.renderLogin()); }
+    // Orang tua yang pernah masuk Portal Wali di perangkat ini langsung dibawa ke Portal Wali.
+    else if (typeof Wali !== 'undefined' && Wali.token() && !window.INITIAL_ROUTE) Wali.front($('#root'), { back: () => typeof Portal !== 'undefined' ? Portal.front($('#root')) : this.renderLogin() });
     // Tanpa sesi: portal informasi sekolah selalu jadi layar depan (bila portal dibuka);
     // login dibuka dari tombol "Masuk Aplikasi" di portal. Portal ditutup → langsung login.
     else if (typeof Portal !== 'undefined' && !window.INITIAL_ROUTE) Portal.front($('#root'));
@@ -820,6 +822,7 @@ const App = {
             <button class="btn primary lg" type="submit" data-busy="Memeriksa…">${icon('arrowRight')}Masuk</button>
             <p class="tiny faint" style="margin:0">Lupa kata sandi? Hubungi administrator untuk reset. Sesi berakhir otomatis setelah 12 jam.</p>
             ${typeof Portal !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-portal">' + icon('arrowLeft') + 'Portal informasi sekolah</button>' : ''}
+            ${typeof Wali !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-wali">' + icon('users') + 'Orang tua/wali? Masuk Portal Wali</button>' : ''}
             ${demoLoginPanel()}
           </form>
         </section>
@@ -829,6 +832,7 @@ const App = {
       $('#login-form').requestSubmit();
     });
     if ($('#lg-portal')) $('#lg-portal').onclick = () => Portal.front($('#root'), { fromLogin: true });
+    if ($('#lg-wali')) $('#lg-wali').onclick = () => Wali.front($('#root'), { back: () => this.renderLogin() });
     $('#login-form').onsubmit = e => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type=submit]');
@@ -845,7 +849,7 @@ const App = {
 
   async boot() {
     const d = await rpc('boot');
-    Object.assign(this.state, { user: d.user, perms: d.perms || {}, settings: d.settings || {}, lookups: d.lookups || {}, entities: d.entities || {}, unread: d.unread || 0, today: d.today, ai: d.ai || {}, soal: d.soal || {} });
+    Object.assign(this.state, { user: d.user, perms: d.perms || {}, settings: d.settings || {}, lookups: d.lookups || {}, entities: d.entities || {}, unread: d.unread || 0, today: d.today, ai: d.ai || {}, soal: d.soal || {}, wali: d.wali || {} });
     if (d.mustChangePassword) return this.forcePassword();
     this.state.appUrl = d.appUrl || '';
     this.renderShell();
@@ -901,6 +905,7 @@ const App = {
       { r: 'absensi-guru', label: 'Absensi Guru & Karyawan', icon: 'users', show: this.scope('teacher_attendance') === 'ALL' },
       { r: 'absensi-siswa', label: 'Absensi Siswa', icon: 'student', show: c('student_attendance') },
       { r: 'kedisiplinan', label: 'Kedisiplinan Siswa', icon: 'shield', show: c('discipline') },
+      { r: 'akses-wali', label: 'Akses Wali (Orang Tua)', icon: 'key', show: !!(this.state.wali && this.state.wali.manage) },
       { group: 'Pembelajaran' },
       { r: 'pembelajaran', label: 'Monitoring Pembelajaran', icon: 'clipboard', show: c('learning_monitor') || c('journals') },
       { r: 'jadwal', label: 'Jadwal Pelajaran', icon: 'clock', show: c('schedules') },
@@ -4885,7 +4890,7 @@ const Portal = {
           <span class="pt-kicker">PORTAL RESMI SEKOLAH</span>
           <h1>Kabar sekolah, langsung dari sumbernya.</h1>
           <p>Pengumuman, agenda kegiatan, dan informasi pendaftaran siswa baru ${esc(s.name)}, diperbarui oleh pihak sekolah.</p>
-          <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Daftar Siswa Baru</a>' : ''}<a class="pt-btn line" href="#pt-news">Lihat Pengumuman</a></div>
+          <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Daftar Siswa Baru</a>' : ''}<a class="pt-btn line" href="#pt-news">Lihat Pengumuman</a>${d.wali && typeof Wali !== 'undefined' ? '<button type="button" class="pt-btn light" data-wali>Portal Wali (orang tua)</button>' : ''}</div>
         </div>
         ${pinned ? Portal.newsCard(pinned, true) : ''}
       </div></section>
@@ -4931,6 +4936,8 @@ const Portal = {
       b.textContent = open ? 'Baca selengkapnya' : 'Tutup';
     });
     root.querySelectorAll('[data-enter]').forEach(b => b.onclick = () => App.renderLogin());
+    const po = Portal.opts;
+    root.querySelectorAll('[data-wali]').forEach(b => b.onclick = () => Wali.front(root, { back: () => Portal.front(root, po) }));
     root.querySelectorAll('a[href^="#pt-"]').forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.getAttribute('href').substr(1)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   }
 };
@@ -5409,6 +5416,400 @@ const Nilai = {
   }
 };
 App.register('nilai', 'Nilai & Rapor', v => Nilai.render(v));
+</script>
+
+  <style>
+/* Portal Wali — tampilan orang tua (tema terang tetap, ramah HP) */
+.wl{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f1e3d;background:#f4f6f8;min-height:100vh;font-size:15px}
+.wl-wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.wl-top{background:#0f1e3d;color:#fff}
+.wl-top .wl-wrap{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:14px}
+.wl-logo{width:40px;height:40px;border-radius:12px;background:#c9971c;color:#0f1e3d;display:grid;place-items:center;font-weight:800;flex:none}
+.wl-t1{font-weight:800;font-size:15.5px;line-height:1.25}.wl-t2{font-size:12.5px;color:#b9c6da}
+.wl-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:13px;font-weight:800;font-size:15px;border:0;cursor:pointer;font-family:inherit;text-decoration:none}
+.wl-btn.em{background:#047857;color:#fff}.wl-btn.line{background:#fff;color:#0f1e3d;border:1.5px solid #d5dbe4}
+.wl-btn.ghost{background:transparent;color:#cfd8e6;border:1.5px solid #3a4c74;min-height:38px;padding:0 12px;font-size:13.5px}
+.wl-btn:disabled{opacity:.6;cursor:wait}
+.wl-card{background:#fff;border:1px solid #e4e8ee;border-radius:18px;padding:18px}
+.wl-login{max-width:420px;margin:7vh auto 40px;padding:0 16px}
+.wl-login h1{font-size:26px;margin:14px 0 6px;font-weight:800}
+.wl-f{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.wl-f label{font-weight:700;font-size:14px}
+.wl-in{height:50px;border-radius:12px;border:1.5px solid #cfd6e0;padding:0 14px;font-size:17px;font-family:inherit;background:#fff;color:#0f1e3d}
+.wl-in:focus{outline:3px solid rgba(4,120,87,.25);border-color:#047857}
+.wl-pin{letter-spacing:.5em;font-weight:800}
+.wl-msg{background:#fef2f2;color:#991b1b;border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px}
+.wl-note{font-size:13.5px;color:#56657a;line-height:1.55}
+.wl-kid{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font-family:inherit;cursor:pointer;margin-top:12px}
+.wl-ava{width:46px;height:46px;border-radius:50%;background:#ecfdf5;color:#047857;display:grid;place-items:center;font-weight:800;flex:none}
+.wl-chip{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:800}
+.wl-H{background:#dcfce7;color:#166534}.wl-T{background:#fef9c3;color:#854d0e}.wl-I{background:#dbeafe;color:#1e40af}.wl-S{background:#ede9fe;color:#5b21b6}.wl-A{background:#fee2e2;color:#991b1b}.wl-N{background:#eef1f5;color:#56657a}
+.wl-tabs{display:flex;gap:6px;overflow-x:auto;padding:14px 0 4px}
+.wl-tab{flex:none;font-family:inherit;font-size:14px;font-weight:700;min-height:42px;padding:0 15px;border-radius:999px;border:1.5px solid #d5dbe4;background:#fff;color:#0f1e3d;cursor:pointer}
+.wl-tab[aria-pressed="true"]{background:#0f1e3d;color:#fff;border-color:#0f1e3d}
+.wl-tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.wl-tile{border-radius:14px;padding:10px 4px;text-align:center}.wl-tile b{display:block;font-size:22px;line-height:1.1}.wl-tile span{font-size:12px;font-weight:700}
+.wl-row{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #eef1f5}
+.wl-row:first-child{border-top:0}
+.wl-d{flex:none;width:88px;font-size:13px;font-weight:700;color:#56657a}
+.wl-h3{font-size:16.5px;font-weight:800;margin:18px 0 8px}
+.wl-month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.wl-month b{font-size:16px}
+.wl-ico{width:42px;height:42px;border-radius:12px;border:1.5px solid #d5dbe4;background:#fff;cursor:pointer;font-size:18px;font-weight:800;color:#0f1e3d}
+.wl-empty{text-align:center;color:#56657a;padding:16px;font-size:14px}
+.wl-day{font-weight:800;font-size:14px;color:#047857;margin:14px 0 4px}
+@media (max-width:420px){.wl-tile b{font-size:19px}.wl-d{width:74px}}
+</style>
+<script>
+/* =====================================================================
+   PORTAL WALI — orang tua melihat data anaknya (baca saja).
+   Server: Api.call('apiWali', [aksi, data]). Token wali disimpan di localStorage (sh_wali_t),
+   terpisah dari token staf. Ingat aturan GAS: jangan menulis dua garis miring atau
+   garis miring-bintang di dalam string.
+   ===================================================================== */
+const Wali = {
+  opts: {}, home: null, kid: null, tab: 'hadir', month: '', cache: {},
+  ST: { H: 'Hadir', T: 'Terlambat', I: 'Izin', S: 'Sakit', A: 'Alpa' },
+  CAL: { LIBUR: 'Libur', UJIAN: 'Ujian', KEGIATAN: 'Kegiatan', RAPOR: 'Pembagian rapor', MPLS: 'MPLS' },
+
+  token(v) { if (v === undefined) return store('wali_t') || ''; store('wali_t', v || ''); },
+  call(action, data) {
+    return Api.call('apiWali', [action, Object.assign({ token: Wali.token() }, data || {})]).catch(e => {
+      if (e && (e.code === 'AUTH' || e.code === 'CLOSED')) { Wali.token(''); Wali.login(e.message); }
+      throw e;
+    });
+  },
+  root() { return Wali.opts.root || $('#root'); },
+  chip(st, txt) { return '<span class="wl-chip wl-' + (Wali.ST[st] ? st : 'N') + '">' + esc(txt || Wali.ST[st] || 'Belum diisi') + '</span>'; },
+  top(sub, right) {
+    return '<header class="wl-top"><div class="wl-wrap"><div class="wl-logo">' + icon('users') + '</div><div style="flex:1;min-width:0"><div class="wl-t1">Portal Wali</div><div class="wl-t2">' + esc(sub || '') + '</div></div>' + (right || '') + '</div></header>';
+  },
+
+  /* Dipanggil dari halaman ?p=wali (tanpa back) atau dari portal/login aplikasi (dengan opts.back). */
+  async front(root, opts) {
+    Wali.opts = Object.assign({ root: root }, opts || {}); Wali.kid = null;
+    if (window.Charts) Charts.destroyAll();
+    if (Wali.token()) {
+      root.innerHTML = '<div class="wl">' + Wali.top('Memuat…') + '<div class="wl-wrap" style="padding-top:20px">' + UI.skeleton(4) + '</div></div>';
+      try { Wali.home = await Wali.call('home'); return Wali.renderHome(); } catch (e) { if (Wali.token()) { Wali.login(e.message); } return; }
+    }
+    Wali.login();
+  },
+
+  /* opts.back: fungsi kembali ke layar asal (portal/login). Tanpa back (halaman ?p=wali) tombol disembunyikan. */
+  back() {
+    if (!Wali.opts.back) return '';
+    return '<button type="button" class="wl-btn line" id="wl-back" style="width:100%;margin-top:10px">' + icon('arrowLeft') + 'Kembali</button>';
+  },
+  goBack() { Wali.kid = null; Wali.opts.back(); },
+
+  async login(msg) {
+    const root = Wali.root();
+    let info = { enabled: true, school: '' };
+    try { info = await Api.call('apiWali', ['info', {}]); } catch (e) {}
+    root.innerHTML = `<div class="wl"><div class="wl-login">
+      <div class="wl-logo" style="width:52px;height:52px">${icon('users')}</div>
+      <h1>Portal Wali</h1>
+      <p class="wl-note" style="margin:0">${esc(info.school || '')}<br>Lihat kehadiran, catatan, dan jadwal pelajaran putra-putri Anda.</p>
+      ${!info.enabled ? '<div class="wl-msg" style="background:#fbf3dc;color:#7a5b0e">Portal Wali belum dibuka oleh sekolah.</div>' + Wali.back() : `
+      ${msg ? '<div class="wl-msg">' + esc(msg) + '</div>' : ''}
+      <form class="wl-card" id="wl-form" style="margin-top:16px" autocomplete="on">
+        <div class="wl-f" style="margin-top:0"><label for="wl-hp">No. HP wali (yang terdaftar di sekolah)</label>
+          <input class="wl-in" id="wl-hp" inputmode="tel" autocomplete="tel" placeholder="0812xxxxxxxx" required></div>
+        <div class="wl-f"><label for="wl-pin">PIN (6 angka)</label>
+          <input class="wl-in wl-pin" id="wl-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></div>
+        <button class="wl-btn em" type="submit" style="width:100%;margin-top:16px">Masuk</button>
+        <p class="wl-note" style="margin:12px 0 0">PIN diberikan oleh wali kelas. Lupa PIN atau nomor HP berganti? Hubungi wali kelas atau Tata Usaha.</p>
+      </form>${Wali.back()}`}
+    </div></div>`;
+    const b = $('#wl-back'); if (b) b.onclick = () => Wali.goBack();
+    const f = $('#wl-form'); if (!f) return;
+    setTimeout(() => { const h = $('#wl-hp'); if (h) h.focus(); }, 50);
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Memeriksa…';
+      try {
+        const r = await Api.call('apiWali', ['login', { phone: $('#wl-hp').value, pin: $('#wl-pin').value, ua: navigator.userAgent }]);
+        Wali.token(r.token); Wali.home = r.home; Wali.cache = {};
+        Wali.renderHome();
+      } catch (err) { btn.disabled = false; btn.textContent = 'Masuk'; $('#wl-pin').value = ''; UI.err(err); }
+    };
+  },
+
+  renderHome() {
+    const h = Wali.home, root = Wali.root();
+    if (h.children.length === 1 && !Wali.kid) return Wali.openKid(h.children[0].id);
+    root.innerHTML = '<div class="wl">' + Wali.top(h.school, '<button class="wl-btn ghost" id="wl-out">Keluar</button>') + `<div class="wl-wrap" style="padding-top:18px;padding-bottom:40px">
+      <h2 style="margin:0;font-size:22px">Assalamu'alaikum</h2>
+      <p class="wl-note" style="margin:4px 0 0">Masuk dengan nomor ${esc(h.phone)}. Pilih nama anak untuk melihat rinciannya.</p>
+      ${h.children.map(k => `<button type="button" class="wl-card wl-kid" data-kid="${esc(k.id)}">
+        <div class="wl-ava">${esc((k.name || '?').charAt(0))}</div>
+        <div style="flex:1;min-width:0"><div style="font-weight:800;font-size:16px">${esc(k.name)}</div><div class="wl-note">Kelas ${esc(k.className || '—')}${k.nis ? ' · NIS ' + esc(k.nis) : ''}</div>
+          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${Wali.todayChips(k.today)}</div></div>
+        <span style="font-size:22px;color:#56657a">›</span></button>`).join('')}
+      ${Wali.footer()}</div></div>`;
+    $$('[data-kid]', root).forEach(b => b.onclick = () => Wali.openKid(b.dataset.kid));
+    Wali.bindCommon();
+  },
+
+  todayChips(t) {
+    if (!t) return '';
+    const out = [t.daily ? Wali.chip(t.daily, 'Hari ini: ' + Wali.ST[t.daily] + (t.daily === 'T' && t.late ? ' ' + t.late + ' mnt' : '')) : Wali.chip('', 'Hari ini: belum diabsen')];
+    if (t.lessons) out.push(t.missed ? Wali.chip('A', t.missed + ' jam pelajaran tidak diikuti') : Wali.chip('H', 'Semua jam pelajaran diikuti'));
+    return out.join('');
+  },
+
+  footer() {
+    return `<div style="margin-top:28px;display:flex;gap:10px;flex-wrap:wrap">
+      <button type="button" class="wl-btn line" id="wl-pinbtn">${icon('key')}Ganti PIN</button>
+      ${Wali.opts.back ? '<button type="button" class="wl-btn line" id="wl-portal">' + icon('arrowLeft') + 'Portal sekolah</button>' : ''}</div>
+      <p class="wl-note" style="margin-top:16px">Data ditampilkan langsung dari catatan sekolah. Bila ada yang tidak sesuai, hubungi wali kelas.</p>`;
+  },
+
+  bindCommon() {
+    const o = $('#wl-out'); if (o) o.onclick = async () => { try { await Api.call('apiWali', ['logout', { token: Wali.token() }]); } catch (e) {} Wali.token(''); Wali.home = null; Wali.kid = null; Wali.login(); };
+    const p = $('#wl-portal'); if (p) p.onclick = () => Wali.goBack();
+    const c = $('#wl-pinbtn'); if (c) c.onclick = () => Wali.changePin();
+  },
+
+  async openKid(id, month) {
+    Wali.kid = id; Wali.month = month || Wali.month || (Wali.home.today || '').substr(0, 7);
+    const root = Wali.root(), k = Wali.home.children.find(x => x.id === id) || {};
+    const multi = Wali.home.children.length > 1;
+    const right = multi ? '<button class="wl-btn ghost" id="wl-list">Anak lain</button>' : '<button class="wl-btn ghost" id="wl-out">Keluar</button>';
+    root.innerHTML = '<div class="wl">' + Wali.top(Wali.home.school, right) + '<div class="wl-wrap" style="padding-top:16px;padding-bottom:40px"><div id="wl-body">' + UI.skeleton(5) + '</div></div></div>';
+    const l = $('#wl-list'); if (l) l.onclick = () => { Wali.kid = null; Wali.renderHome(); };
+    Wali.bindCommon();
+    const key = id + '|' + Wali.month;
+    let d = Wali.cache[key];
+    if (!d) { try { d = await Wali.call('child', { studentId: id, month: Wali.month }); Wali.cache[key] = d; } catch (e) { $('#wl-body').innerHTML = '<div class="wl-card wl-empty">' + esc(e.message || 'Gagal memuat data.') + '</div>'; return; } }
+    Wali.renderKid(d, k);
+  },
+
+  renderKid(d, k) {
+    const s = d.student, tabs = [['hadir', 'Kehadiran']].concat(d.discipline ? [['disiplin', 'Kedisiplinan']] : []).concat([['jadwal', 'Jadwal'], ['kalender', 'Kalender']]);
+    if (!tabs.some(t => t[0] === Wali.tab)) Wali.tab = 'hadir';
+    $('#wl-body').innerHTML = `<div class="wl-card" style="display:flex;gap:14px;align-items:center">
+        <div class="wl-ava">${esc((s.name || '?').charAt(0))}</div>
+        <div style="min-width:0"><div style="font-weight:800;font-size:17px">${esc(s.name)}</div>
+          <div class="wl-note">Kelas ${esc(s.className || '—')}${s.nis ? ' · NIS ' + esc(s.nis) : ''}${s.homeroom ? '<br>Wali kelas: ' + esc(s.homeroom) : ''}</div>
+          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${Wali.todayChips(k.today)}</div></div></div>
+      <div class="wl-tabs" role="group" aria-label="Bagian">${tabs.map(t => '<button type="button" class="wl-tab" data-tab="' + t[0] + '" aria-pressed="' + (Wali.tab === t[0]) + '">' + t[1] + '</button>').join('')}</div>
+      <div id="wl-tabbody"></div>${Wali.footer()}`;
+    $$('[data-tab]').forEach(b => b.onclick = () => { Wali.tab = b.dataset.tab; Wali.renderKid(d, k); });
+    Wali.bindCommon();
+    const el = $('#wl-tabbody');
+    if (Wali.tab === 'hadir') el.innerHTML = Wali.attendance(d);
+    if (Wali.tab === 'disiplin') el.innerHTML = Wali.discipline(d.discipline);
+    if (Wali.tab === 'jadwal') el.innerHTML = Wali.schedule(d.schedule);
+    if (Wali.tab === 'kalender') el.innerHTML = Wali.calendar(d.calendar);
+    const pv = $('#wl-prev'), nx = $('#wl-next');
+    const shift = n => { const x = pd(d.month + '-01'); x.setMonth(x.getMonth() + n); Wali.openKid(Wali.kid, ymd(x).substr(0, 7)); };
+    if (pv) pv.onclick = () => shift(-1);
+    if (nx) nx.onclick = () => shift(1);
+  },
+
+  tiles(c) {
+    return '<div class="wl-tiles">' + ['H', 'T', 'I', 'S', 'A'].map(x => '<div class="wl-tile wl-' + x + '"><b>' + (c[x] || 0) + '</b><span>' + Wali.ST[x] + '</span></div>').join('') + '</div>';
+  },
+
+  attendance(d) {
+    const x = pd(d.month + '-01'), cur = d.month >= d.today.substr(0, 7);
+    const daily = d.daily.rows.filter(r => r.status !== 'H');
+    return `<div class="wl-card">
+      <div class="wl-month"><button type="button" class="wl-ico" id="wl-prev" aria-label="Bulan sebelumnya">‹</button><b>${BULAN[x.getMonth()]} ${x.getFullYear()}</b>
+        <button type="button" class="wl-ico" id="wl-next" aria-label="Bulan berikutnya" ${cur ? 'disabled style="opacity:.35"' : ''}>›</button></div>
+      <div class="wl-h3" style="margin-top:14px">Kehadiran harian</div>
+      ${d.daily.rows.length ? Wali.tiles(d.daily.counts) + (d.daily.lateMinutes ? '<p class="wl-note" style="margin:0 0 6px">Total terlambat: <b>' + d.daily.lateMinutes + ' menit</b></p>' : '') : '<div class="wl-empty">Belum ada catatan kehadiran harian pada bulan ini.</div>'}
+      ${daily.length ? '<div style="margin-top:6px">' + daily.map(r => '<div class="wl-row"><div class="wl-d">' + fDate(r.date) + '</div><div style="flex:1">' + Wali.chip(r.status, Wali.ST[r.status] + (r.status === 'T' && r.late ? ' ' + r.late + ' menit' : '')) + (r.note ? '<div class="wl-note" style="margin-top:4px">' + esc(r.note) + '</div>' : '') + '</div></div>').join('') + '</div>' : (d.daily.rows.length ? '<p class="wl-note" style="margin:0">Selalu hadir tepat waktu pada bulan ini.</p>' : '')}
+      </div>
+      <div class="wl-card" style="margin-top:12px">
+      <div class="wl-h3" style="margin-top:0">Per jam pelajaran</div>
+      ${d.lessons.total ? Wali.tiles(d.lessons.counts) : '<div class="wl-empty">Belum ada catatan absensi per jam pelajaran pada bulan ini.</div>'}
+      ${d.lessons.rows.length ? '<p class="wl-note" style="margin:0 0 4px">Jam pelajaran yang tidak diikuti penuh:</p>' + d.lessons.rows.map(r => '<div class="wl-row"><div class="wl-d">' + fDate(r.date) + (r.start ? '<br>' + esc(r.start) : '') + '</div><div style="flex:1"><div style="font-weight:700">' + esc(r.subject || 'Mata pelajaran') + (r.period ? ' <span class="wl-note">(jam ke-' + esc(r.period) + ')</span>' : '') + '</div><div style="margin-top:4px">' + Wali.chip(r.status, Wali.ST[r.status] + (r.status === 'T' && r.late ? ' ' + r.late + ' menit' : '')) + '</div>' + (r.note ? '<div class="wl-note" style="margin-top:4px">' + esc(r.note) + '</div>' : '') + '</div></div>').join('') : (d.lessons.total ? '<p class="wl-note" style="margin:0">Semua jam pelajaran yang tercatat diikuti.</p>' : '')}
+      </div>`;
+  },
+
+  discipline(x) {
+    if (!x) return '';
+    return `<div class="wl-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div><div class="wl-h3" style="margin:0">Catatan kedisiplinan</div><div class="wl-note">Sejak ${fDate(x.since, true)}</div></div>
+      <div class="wl-tile wl-${x.totalPoints ? 'A' : 'H'}" style="min-width:92px"><b>${x.totalPoints}</b><span>poin</span></div></div>
+      ${x.rows.length ? x.rows.map(r => '<div class="wl-row"><div class="wl-d">' + fDate(r.date) + (r.time ? '<br>' + esc(r.time) : '') + '</div><div style="flex:1;min-width:0"><div style="font-weight:700">' + esc(r.category || lbl(r.type) || 'Catatan') + (r.points ? ' <span class="wl-chip wl-A" style="height:22px">' + r.points + ' poin</span>' : '') + '</div>' +
+        (r.description ? '<div class="wl-note" style="margin-top:3px;white-space:pre-line">' + esc(r.description) + '</div>' : '') +
+        (r.subject ? '<div class="wl-note">Saat pelajaran ' + esc(r.subject) + '</div>' : '') +
+        (r.actionTaken ? '<div class="wl-note"><b>Tindakan sekolah:</b> ' + esc(r.actionTaken) + '</div>' : '') +
+        (r.followUpStatus ? '<div style="margin-top:4px">' + Wali.chip('', lbl(r.followUpStatus)) + '</div>' : '') + '</div></div>').join('')
+        : '<div class="wl-empty" style="margin-top:8px">Tidak ada catatan pelanggaran. Alhamdulillah.</div>'}
+      <p class="wl-note" style="margin:12px 0 0">Ingin membicarakan catatan ini? Hubungi wali kelas.</p></div>`;
+  },
+
+  schedule(rows) {
+    if (!rows.length) return '<div class="wl-card wl-empty">Jadwal pelajaran kelas belum diisi sekolah.</div>';
+    const days = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+    let out = '', last = 0;
+    rows.forEach(r => {
+      if (r.day !== last) { out += '<div class="wl-day">' + (days[r.day] || '') + '</div>'; last = r.day; }
+      out += '<div class="wl-row"><div class="wl-d">' + esc(r.start) + (r.end ? '–' + esc(r.end) : '') + '</div><div><div style="font-weight:700">' + esc(r.subject) + '</div>' + (r.teacher ? '<div class="wl-note">' + esc(r.teacher) + '</div>' : '') + '</div></div>';
+    });
+    return '<div class="wl-card">' + out + '</div>';
+  },
+
+  calendar(rows) {
+    if (!rows.length) return '<div class="wl-card wl-empty">Tidak ada libur, ujian, atau kegiatan sekolah dalam 60 hari ke depan.</div>';
+    return '<div class="wl-card"><div class="wl-h3" style="margin-top:0">60 hari ke depan</div>' + rows.map(r => '<div class="wl-row"><div class="wl-d">' + fDate(r.startDate) + (r.endDate && r.endDate !== r.startDate ? '<br>s.d. ' + fDate(r.endDate) : '') + '</div><div><div style="font-weight:700">' + esc(r.title) + '</div><div class="wl-note">' + esc(Wali.CAL[r.type] || lbl(r.type)) + '</div></div></div>').join('') + '</div>';
+  },
+
+  changePin() {
+    const m = UI.modal({ title: 'Ganti PIN', size: 'narrow', body: `<form id="wl-cp" class="stack">
+      <div class="field"><label for="wl-o">PIN lama</label><input class="input" id="wl-o" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></div>
+      <div class="field"><label for="wl-n1">PIN baru (6 angka)</label><input class="input" id="wl-n1" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></div>
+      <div class="field"><label for="wl-n2">Ulangi PIN baru</label><input class="input" id="wl-n2" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></div>
+      <p class="tiny faint" style="margin:0">Hindari angka sama semua atau berurutan, dan jangan memakai tanggal lahir anak.</p></form>`,
+      footer: '<button class="btn" data-c>Batal</button><button class="btn primary" data-s data-busy="Menyimpan…">Simpan PIN</button>' });
+    m.querySelector('[data-c]').onclick = () => m.close();
+    m.querySelector('[data-s]').onclick = e => {
+      const f = $('#wl-cp'); if (!f.reportValidity()) return;
+      if ($('#wl-n1').value !== $('#wl-n2').value) return UI.toast('PIN baru tidak sama.', 'err');
+      UI.busy(e.currentTarget, async () => {
+        try { await Wali.call('changePin', { oldPin: $('#wl-o').value, newPin: $('#wl-n1').value }); m.close(); UI.toast('PIN berhasil diganti.', 'ok'); }
+        catch (err) { UI.err(err); }
+      });
+    };
+  }
+};
+</script>
+
+  <script>
+/* ===================== Akses Wali — pengelolaan PIN orang tua (47_PortalWali.gs) =====================
+   Untuk wali kelas (kelas perwaliannya), TU, dan Administrator (semua kelas).
+   PIN hanya tampil sekali saat dibuat; server menyimpan hash-nya saja. */
+const WaliAdmin = {
+  classId: '', info: null,
+  ST: {
+    AKTIF: ['green', 'Aktif'], BELUM: ['', 'Belum punya PIN'], DICABUT: ['red', 'Dicabut'], TERKUNCI: ['yellow', 'Terkunci 15 menit'],
+    TANPA_HP: ['yellow', 'No. HP kosong'], HP_SALAH: ['red', 'No. HP tidak valid']
+  },
+
+  async render(view) {
+    view.innerHTML = UI.skeleton(6);
+    let c;
+    try { c = await rpc('wali.classes'); } catch (err) { view.innerHTML = UI.empty('Gagal memuat', err.message, 'alert'); return; }
+    WaliAdmin.info = c;
+    if (!c.classes.some(x => x.id === WaliAdmin.classId)) WaliAdmin.classId = c.classes.length ? c.classes[0].id : '';
+    view.innerHTML = `<div class="page-head"><div><h2>Akses Wali (Orang Tua)</h2>
+        <p>Orang tua masuk Portal Wali memakai No. HP wali di data siswa + PIN 6 angka. Satu nomor HP = satu akun untuk semua anaknya.</p></div></div>
+      ${!c.enabled ? '<div class="card" style="border-color:#f59e0b;background:#fffbeb;margin-bottom:14px"><b>Portal Wali masih ditutup.</b> <span class="small">PIN tetap bisa dibuat sekarang, tetapi orang tua baru bisa masuk setelah Administrator membuka menu Pengaturan → Portal Wali → centang "PARENT_PORTAL_ENABLED".</span></div>' : ''}
+      ${!c.classes.length ? '<div class="card">' + UI.empty('Tidak ada kelas', 'Anda belum tercatat sebagai wali kelas aktif. Hubungi Tata Usaha bila ini keliru.', 'users') + '</div>' : `
+      <div class="card" style="margin-bottom:14px"><div class="toolbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="min-width:200px;margin:0"><label for="wa-class">Kelas</label><select class="input" id="wa-class">${c.classes.map(x => '<option value="' + esc(x.id) + '"' + (x.id === WaliAdmin.classId ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('')}</select></div>
+        <button class="btn primary" id="wa-print" data-busy="Membuat PIN…">${icon('printer')}Buat &amp; cetak kartu PIN kelas ini</button>
+        <div class="small muted" style="flex-basis:100%">Alamat Portal Wali: <b style="word-break:break-all">${esc(c.url || '—')}</b></div>
+      </div></div>
+      <div id="wa-list"></div>`}`;
+    if (!c.classes.length) return;
+    $('#wa-class').onchange = e => { WaliAdmin.classId = e.target.value; WaliAdmin.list(); };
+    $('#wa-print').onclick = e => WaliAdmin.printClass(e.currentTarget);
+    WaliAdmin.list();
+  },
+
+  async list() {
+    const el = $('#wa-list'); if (!el) return;
+    el.innerHTML = UI.skeleton(5);
+    let rows;
+    try { rows = await rpc('wali.list', { classId: WaliAdmin.classId }); } catch (err) { el.innerHTML = UI.empty('Gagal memuat', err.message, 'alert'); return; }
+    if (!rows.length) { el.innerHTML = '<div class="card">' + UI.empty('Belum ada siswa aktif di kelas ini', '', 'student') + '</div>'; return; }
+    const n = k => rows.filter(r => r.status === k).length;
+    el.innerHTML = `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <span class="badge green">Aktif ${n('AKTIF')}</span><span class="badge">Belum ${n('BELUM')}</span>
+        ${n('TANPA_HP') + n('HP_SALAH') ? '<span class="badge yellow">No. HP perlu diperbaiki ' + (n('TANPA_HP') + n('HP_SALAH')) + '</span>' : ''}
+        ${n('DICABUT') ? '<span class="badge red">Dicabut ' + n('DICABUT') + '</span>' : ''}</div>
+      <div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Siswa</th><th>Wali &amp; No. HP</th><th>Status</th><th>Terakhir masuk</th><th></th></tr></thead><tbody>
+      ${rows.map(r => {
+        const st = WaliAdmin.ST[r.status] || ['', r.status], hasPhone = r.status !== 'TANPA_HP' && r.status !== 'HP_SALAH';
+        return `<tr><td class="primary-cell" data-label="Siswa"><b>${esc(r.name)}</b>${r.nis ? '<div class="tiny muted">NIS ' + esc(r.nis) + '</div>' : ''}</td>
+          <td data-label="Wali">${esc(r.parentName || '—')}<div class="tiny muted">${esc(r.phone || 'belum diisi')}</div></td>
+          <td data-label="Status"><span class="badge ${st[0]}">${st[1]}</span></td>
+          <td data-label="Terakhir masuk" class="small muted">${r.lastLoginAt ? fDateTime(r.lastLoginAt) : '—'}</td>
+          <td data-label="">${hasPhone ? '<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">' +
+            '<button class="btn sm ' + (r.status === 'AKTIF' ? '' : 'primary') + '" data-pin="' + esc(r.studentId) + '">' + icon('key', 'sm') + (r.status === 'BELUM' ? 'Buat PIN' : 'PIN baru') + '</button>' +
+            (r.status === 'AKTIF' || r.status === 'TERKUNCI' ? '<button class="btn sm ghost" data-rev="' + esc(r.studentId) + '">Cabut</button>' : '') + '</div>'
+            : '<span class="tiny muted">Perbaiki No. HP wali di Master Data → Siswa</span>'}</td></tr>`;
+      }).join('')}</tbody></table></div>
+      <p class="tiny faint" style="margin:10px 0 0">PIN baru langsung mengganti PIN lama dan mengeluarkan orang tua dari semua perangkat. Saudara kandung dengan No. HP wali yang sama otomatis memakai satu PIN.</p></div>`;
+    $$('[data-pin]', el).forEach(b => b.onclick = () => WaliAdmin.issue(b.dataset.pin, rows.find(r => r.studentId === b.dataset.pin)));
+    $$('[data-rev]', el).forEach(b => b.onclick = () => WaliAdmin.revoke(b.dataset.rev, rows.find(r => r.studentId === b.dataset.rev)));
+  },
+
+  async issue(studentId, r) {
+    const waReady = WaliAdmin.info && WaliAdmin.info.waReady;
+    // Pilih cara kirim SEBELUM PIN dibuat: server yang menyusun & mengirim pesan, klien tidak bisa mengirim teks bebas.
+    const sendWa = await new Promise(resolve => {
+      const q = UI.modal({ title: r.status === 'BELUM' ? 'Buat PIN Portal Wali' : 'Buat PIN baru', size: 'narrow', onClose: () => resolve(null),
+        body: '<p style="margin:0">Wali: <b>' + esc(r.parentName || '—') + '</b> · ' + esc(r.phone) + '<br>Siswa: ' + esc(r.name) + '</p>' +
+          (r.status !== 'BELUM' ? '<p class="small" style="margin:10px 0 0;color:var(--red)">PIN lama tidak berlaku lagi dan orang tua harus masuk ulang.</p>' : ''),
+        footer: '<button class="btn" data-no>Batal</button>' + (waReady ? '<button class="btn" data-wa>Kirim otomatis lewat WA sekolah</button>' : '') + '<button class="btn primary" data-show>Tampilkan PIN</button>' });
+      q.querySelector('[data-no]').onclick = () => q.close();
+      const w = q.querySelector('[data-wa]'); if (w) w.onclick = () => { resolve(true); q.close(); };
+      q.querySelector('[data-show]').onclick = () => { resolve(false); q.close(); };
+    });
+    if (sendWa === null) return;
+    let d;
+    try { d = await rpc('wali.issuePin', { studentId: studentId, sendWa: sendWa }); } catch (err) { return UI.err(err); }
+    const m = UI.modal({ title: 'PIN Portal Wali', size: 'narrow', sticky: true, body: `<div class="stack">
+        ${d.sent ? (d.sent.ok ? '<div class="badge green" style="height:auto;padding:8px 12px;white-space:normal">Pesan berisi PIN sudah dikirim ke WA wali.</div>' : '<div class="badge red" style="height:auto;padding:8px 12px;white-space:normal">WA sekolah gagal mengirim (' + esc(d.sent.error) + '). Kirim manual dengan tombol di bawah.</div>') : ''}
+        <div style="text-align:center;padding:6px 0"><div class="small muted">PIN untuk ${esc(d.parentName || 'wali')} · ${esc(d.phone)}</div>
+          <div style="font-size:38px;font-weight:800;letter-spacing:.3em;margin:8px 0;font-variant-numeric:tabular-nums">${esc(d.pin)}</div>
+          <div class="small">Anak: ${esc(d.children.join(', '))}</div></div>
+        <div class="tiny muted" style="background:var(--surface-2,#f4f6f8);border-radius:10px;padding:10px;white-space:pre-line;max-height:180px;overflow:auto">${esc(d.message)}</div>
+        <p class="tiny faint" style="margin:0">PIN ini hanya tampil sekali. Kirim sekarang, lalu tutup jendela ini.</p></div>`,
+      footer: '<button class="btn" data-c>Tutup</button><button class="btn" data-copy>Salin pesan</button>' +
+        '<a class="btn ' + (d.sent && d.sent.ok ? '' : 'primary') + '" href="' + esc(d.waLink) + '" target="_blank" rel="noopener">' + icon('send') + 'Kirim dari WA saya</a>',
+      onClose: () => WaliAdmin.list() });
+    m.querySelector('[data-c]').onclick = () => m.close();
+    m.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(d.message); UI.toast('Pesan disalin.', 'ok'); } catch (e) { UI.toast('Tidak bisa menyalin otomatis. Pilih teks lalu salin manual.', 'warn'); } };
+  },
+
+  async revoke(studentId, r) {
+    if (!(await UI.confirm('Cabut akses wali?', 'Wali ' + (r.parentName || r.name) + ' (' + r.phone + ') tidak bisa lagi masuk Portal Wali sampai dibuatkan PIN baru. Akses semua anak dengan nomor ini ikut tertutup.', 'Cabut akses', true))) return;
+    try { await rpc('wali.revoke', { studentId: studentId }); UI.toast('Akses wali dicabut.', 'ok'); WaliAdmin.list(); } catch (err) { UI.err(err); }
+  },
+
+  async printClass(btn) {
+    const all = await UI.confirm('Buat kartu PIN kelas ini?', 'Kartu dibuat untuk wali yang BELUM punya PIN aktif. Wali yang sudah aktif tidak diubah (gunakan tombol "PIN baru" per siswa bila perlu).', 'Buat kartu');
+    if (!all) return;
+    await UI.busy(btn, async () => {
+      let d;
+      try { d = await rpc('wali.issueClass', { classId: WaliAdmin.classId, onlyNew: true }); } catch (err) { return UI.err(err); }
+      if (!d.cards.length) { UI.toast('Semua wali di kelas ini sudah punya PIN aktif' + (d.skippedNoPhone ? ' (' + d.skippedNoPhone + ' siswa belum ada No. HP wali)' : '') + '.', 'warn'); return; }
+      WaliAdmin.printCards(d);
+      WaliAdmin.list();
+    });
+  },
+
+  printCards(d) {
+    const card = c => '<div class="k"><div class="s">' + esc(d.school) + '</div><h3>Kartu Masuk Portal Wali</h3>' +
+      '<div class="r"><span>Wali</span><b>' + esc(c.parentName || '—') + '</b></div>' +
+      '<div class="r"><span>Anak</span><b>' + esc(c.children.join(', ')) + '</b></div>' +
+      '<div class="r"><span>No. HP</span><b>' + esc(c.phone) + '</b></div>' +
+      '<div class="p">PIN: <b>' + esc(c.pin) + '</b></div>' +
+      '<div class="u">Buka: ' + esc(d.url) + '<br>Masuk dengan No. HP di atas + PIN. Ganti PIN setelah masuk. Jaga kerahasiaan PIN.</div></div>';
+    const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kartu PIN Wali ' + esc(d.className) + '</title><style>' +
+      'body{font-family:Arial,sans-serif;margin:12mm;color:#111}h1{font-size:15px;margin:0 0 8px}' +
+      '.g{display:grid;grid-template-columns:1fr 1fr;gap:8mm}.k{border:1.5px dashed #555;border-radius:6px;padding:10px 12px;break-inside:avoid;font-size:12px}' +
+      '.k h3{margin:2px 0 8px;font-size:14px}.s{font-size:11px;color:#555}.r{display:flex;gap:8px;margin:3px 0}.r span{width:48px;color:#555;flex:none}' +
+      '.p{font-size:18px;margin:8px 0;letter-spacing:.12em}.u{font-size:10.5px;color:#333;word-break:break-all;line-height:1.45}' +
+      '</style></head><body><h1>Kartu PIN Portal Wali — Kelas ' + esc(d.className) + ' (' + d.cards.length + ' wali). Gunting per kartu, bagikan langsung ke orang tua.</h1>' +
+      '<div class="g">' + d.cards.map(card).join('') + '</div></body></html>';
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(f);
+    f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+    setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { UI.toast('Gagal membuka jendela cetak.', 'err'); } setTimeout(() => f.remove(), 60000); }, 300);
+    UI.toast(d.cards.length + ' kartu PIN dibuat' + (d.skippedNoPhone ? '; ' + d.skippedNoPhone + ' siswa tanpa No. HP wali dilewati' : '') + '.', 'ok');
+  }
+};
+App.register('akses-wali', 'Akses Wali', v => WaliAdmin.render(v));
 </script>
 
   <script>if (window.__SH_READY__) App.start(); else document.getElementById('root').innerHTML = '<div style="max-width:460px;margin:15vh auto;padding:24px;text-align:center;font-family:system-ui"><h2>Aplikasi belum dikonfigurasi</h2><p>Isi <b>GAS_URL</b> di berkas config.js dengan alamat Web App Apps Script (diakhiri /exec).</p></div>';</script>
