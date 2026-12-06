@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.2.0-202612060549">
+  <meta name="sh-build" content="3.2.0-202612060604">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -777,9 +777,9 @@ const App = {
     this.applyTheme(store('theme') || 'auto');
     const token = sess('token');
     if (token) { this.state.token = token; this.boot().catch(() => this.renderLogin()); }
-    // Pengunjung yang belum pernah masuk di perangkat ini melihat portal informasi sekolah lebih dulu
-    // (bila portal dibuka); staf yang pernah masuk langsung ke layar login.
-    else if (typeof Portal !== 'undefined' && !store('staff') && !window.INITIAL_ROUTE) Portal.front($('#root'));
+    // Tanpa sesi: portal informasi sekolah selalu jadi layar depan (bila portal dibuka);
+    // login dibuka dari tombol "Masuk Aplikasi" di portal. Portal ditutup → langsung login.
+    else if (typeof Portal !== 'undefined' && !window.INITIAL_ROUTE) Portal.front($('#root'));
     else this.renderLogin();
     window.addEventListener('hashchange', () => this.route());
   },
@@ -828,7 +828,7 @@ const App = {
       $('#lg-u').value = b.dataset.demoU; $('#lg-p').value = (window.SH_DEMO || {}).password || '';
       $('#login-form').requestSubmit();
     });
-    if ($('#lg-portal')) $('#lg-portal').onclick = () => Portal.front($('#root'));
+    if ($('#lg-portal')) $('#lg-portal').onclick = () => Portal.front($('#root'), { fromLogin: true });
     $('#login-form').onsubmit = e => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type=submit]');
@@ -860,7 +860,9 @@ const App = {
   },
   async logout() {
     try { await rpc('auth.logout'); } catch (e) {}
-    this.logoutLocal();
+    this.state.token = null; sess('token', null);
+    // Keluar biasa kembali ke portal (layar depan); sesi kedaluwarsa tetap ke login dengan pesan.
+    if (typeof Portal !== 'undefined') Portal.front($('#root')); else this.renderLogin();
   },
 
   forcePassword() {
@@ -4783,7 +4785,10 @@ const Portal = {
     }
     Portal.data = d;
     if (!d.enabled) {
-      if (!Portal.opts.standalone) { App.renderLogin(); return; }
+      if (!Portal.opts.standalone) {
+        App.renderLogin(Portal.opts.fromLogin ? 'Portal informasi belum dibuka. Kepala Sekolah/TU dapat membukanya di menu Portal Informasi → Pengaturan portal → centang "Buka portal".' : '');
+        return;
+      }
       root.innerHTML = '<div class="pt"><div class="pt-off"><div class="pt-logo" style="margin:0 auto 14px">' + Portal.logo + '</div><h2>' + esc(d.school.name) + '</h2><p class="pt-body">Portal informasi sekolah belum dibuka. Silakan kembali lagi nanti.</p></div></div>';
       return;
     }

@@ -2,7 +2,7 @@
 // - index.html & config.js: JARINGAN DULU, sehingga pengguna selalu mendapat versi terbaru; salinan cache hanya saat offline.
 // - Ikon & manifest: cache dulu.
 // - Data aplikasi (Apps Script) & pustaka CDN TIDAK di-cache: data sekolah tidak pernah tersimpan di cache HP.
-const BUILD = '3.2.0-202612060549';
+const BUILD = '3.2.0-202612060604';
 const CACHE = 'pwa-' + BUILD;
 const STATIC = ['./manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(STATIC.concat(['./', './config.js']))).then(() => self.skipWaiting())); });
