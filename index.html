@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.10.1-202612061705">
+  <meta name="sh-build" content="3.11.0-202612070456">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.10.1'; </script>
+  <script>window.APP_VERSION = '3.11.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -924,6 +924,8 @@ const App = {
       { r: 'rapat', label: 'Rapat & Evaluasi', icon: 'users', show: c('meetings') },
       { r: 'laporan', label: 'Laporan', icon: 'file', show: c('reports') },
       { group: 'Mutu & Kinerja' },
+      { r: 'guru', label: 'Profil Guru', icon: 'teacher', show: c('teacher_profiles') && this.scope('teacher_profiles') === 'ALL' },
+      { r: 'guru/saya', label: 'Profil & Biodata Saya', icon: 'teacher', show: c('teacher_profiles') && this.scope('teacher_profiles') !== 'ALL' && !!this.state.user.teacherId },
       { r: 'supervisi', label: 'Supervisi Guru', icon: 'eye', show: c('supervision') },
       { r: 'kinerja', label: 'Kinerja Guru (KPI)', icon: 'award', show: c('kpi') },
       { r: 'kurikulum', label: 'Kurikulum & Administrasi', icon: 'book', show: c('curriculum') || c('calendar') },
@@ -1179,7 +1181,7 @@ const Entity = {
     const add = container.querySelector('[data-add]');
     if (add) add.onclick = () => Entity.form(name, Object.assign({}, opts.defaults || {}, st.filters), { onSaved: () => { load(); if (opts.onChange) opts.onChange(); }, isNew: true });
     const imp = container.querySelector('[data-import]');
-    if (imp) imp.onclick = () => Importer.open(name, { fixed: opts.filters || {}, defaults: opts.defaults || {}, onDone: () => { st.page = 1; load(); if (opts.onChange) opts.onChange(); } });
+    if (imp) imp.onclick = opts.onImport ? () => UI.busy(imp, () => opts.onImport(load)) : () => Importer.open(name, { fixed: opts.filters || {}, defaults: opts.defaults || {}, onDone: () => { st.page = 1; load(); if (opts.onChange) opts.onChange(); } });
     load();
     return { reload: load };
   },
@@ -1373,11 +1375,29 @@ const Importer = {
       default: return 'Teks';
     }
   },
-  async template(name, fixed, defaults) {
+  /** Isi sel untuk format yang sudah terisi: kebalikan dari cara server membaca berkas. */
+  cellText(f, v) {
+    if (v === undefined || v === null || v === '') return '';
+    if (f.t === 'bool') return v ? 'Ya' : 'Tidak';
+    if (f.t === 'ref') { const n = L.name(f.ref, v); return n === '—' ? '' : n; }
+    if (f.t === 'select' && f.ol) { const i = f.o.indexOf(String(v)); return i >= 0 ? f.ol[i] : v; }
+    return v;
+  },
+  /** filled: baris data yang sudah ada · textCols: kolom berformat Teks (NIP, NUPTK, HP) agar angkanya tidak dirusak Excel */
+  async template(name, fixed, defaults, filled, textCols) {
     await Importer.load();
     const meta = Entity.meta(name), fields = Importer.fields(meta, fixed);
     const X = window.XLSX, wb = X.utils.book_new();
-    const ws = X.utils.aoa_to_sheet([fields.map(f => f.l + (Importer.required(f, defaults) ? ' *' : ''))]);
+    const ws = X.utils.aoa_to_sheet([fields.map(f => f.l + (Importer.required(f, defaults) ? ' *' : ''))]
+      .concat((filled || []).map(r => fields.map(f => Importer.cellText(f, r[f.k])))));
+    if (textCols && textCols.length) {
+      const last = (filled || []).length + 300;
+      fields.forEach((f, c) => {
+        if (textCols.indexOf(f.k) < 0) return;
+        for (let r = 1; r <= last; r++) { const a = X.utils.encode_cell({ r, c }); ws[a] = { t: 's', v: ws[a] ? String(ws[a].v) : '', z: '@' }; }
+      });
+      ws['!ref'] = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: last, c: fields.length - 1 } });
+    }
     ws['!cols'] = fields.map(f => ({ wch: Math.min(40, Math.max(14, f.l.length + 4)) }));
     X.utils.book_append_sheet(wb, ws, 'Data');
     const guide = [['PETUNJUK IMPOR ' + meta.title.toUpperCase()], [],
@@ -1400,7 +1420,7 @@ const Importer = {
       X.utils.book_append_sheet(wb, wl, 'Pilihan');
     }
     const b64 = X.write(wb, { bookType: 'xlsx', type: 'base64' });
-    Exporter.base64('Template impor ' + meta.title + '.xlsx', b64, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    Exporter.base64((filled ? 'Data ' : 'Template impor ') + meta.title + '.xlsx', b64, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   },
   key(s) { return String(s === null || s === undefined ? '' : s).replace(/[*]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); },
   noParen(s) { return s.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim(); },
@@ -1438,8 +1458,8 @@ const Importer = {
     const size = dryRun ? Importer.CHECK_CHUNK : Importer.SAVE_CHUNK, out = { ok: 0, errors: [] };
     for (let i = 0; i < rows.length; i += size) {
       const part = rows.slice(i, i + size);
-      const r = await rpc('entity.import', { entity: name, rows: part, dryRun, fixed: opts.fixed || {}, defaults: opts.defaults || {} });
-      out.ok += r.ok; out.errors = out.errors.concat(r.errors);
+      const r = await rpc(opts.action || 'entity.import', { entity: name, rows: part, dryRun, fixed: opts.fixed || {}, defaults: opts.defaults || {} });
+      out.ok += r.ok; out.added = (out.added || 0) + (r.added || 0); out.updated = (out.updated || 0) + (r.updated || 0); out.errors = out.errors.concat(r.errors);
       if (onProgress) onProgress(Math.min(i + size, rows.length), rows.length);
     }
     return out;
@@ -1454,7 +1474,7 @@ const Importer = {
     const lines = ['Baris;Masalah'].concat(errors.map(e => e.row + ';"' + String(e.message).replace(/"/g, '""') + '"'));
     Exporter.download('Masalah impor ' + name + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
   },
-  /** opts: { fixed:{} selalu berlaku, defaults:{} isi sel kosong, onDone() } */
+  /** opts: { fixed:{} selalu berlaku, defaults:{} isi sel kosong, onDone(), action: rpc khusus, filled: [baris] format terisi, textCols, note: html } */
   open(name, opts) {
     opts = opts || {};
     const meta = Entity.meta(name);
@@ -1462,17 +1482,22 @@ const Importer = {
     const m = UI.modal({ title: 'Impor ' + meta.title + ' dari Excel/CSV', size: 'wide',
       body: `<div class="small muted">Langkah: <b>1</b> unduh template → <b>2</b> isi di Excel (satu baris = satu data) → <b>3</b> unggah → <b>4</b> periksa hasil → <b>5</b> impor.</div>
         <div class="row wrap mt" style="gap:8px">
-          <button class="btn" data-tpl data-busy="Menyiapkan…">${icon('download', 'sm')}Unduh template Excel</button>
+          <button class="btn" data-tpl data-busy="Menyiapkan…">${icon('download', 'sm')}Unduh ${opts.filled ? 'format kosong' : 'template Excel'}</button>
+          ${opts.filled && opts.filled.length ? '<button class="btn" data-tplf data-busy="Menyiapkan…">' + icon('download', 'sm') + 'Unduh format berisi data sekarang (' + num(opts.filled.length) + ')</button>' : ''}
           <label class="btn primary">${icon('upload', 'sm')}Pilih berkas (.xlsx, .xls, .csv)<input type="file" hidden accept=".xlsx,.xls,.csv" data-in></label>
         </div>
-        <div class="tiny muted mt">Berkas dibaca di perangkat Anda; hanya isi baris yang dikirim ke server. Maksimal ${num(Importer.MAX_ROWS)} baris sekali impor.</div>
+        <div class="tiny muted mt">Berkas dibaca di perangkat Anda; hanya isi baris yang dikirim ke server. Maksimal ${num(Importer.MAX_ROWS)} baris sekali impor.</div>${opts.note ? '<div class="small mt">' + opts.note + '</div>' : ''}
         <div data-out class="mt"></div>`,
       footer: '<button class="btn" data-cancel>Tutup</button><button class="btn primary" data-go disabled>' + icon('check', 'sm') + 'Impor</button>' });
     const out = m.querySelector('[data-out]'), go = m.querySelector('[data-go]');
     let valid = [], busy = false;
     m.querySelector('[data-cancel]').onclick = () => { if (!busy) m.close(); };
     m.querySelector('[data-tpl]').onclick = e => UI.busy(e.currentTarget, async () => {
-      try { await Importer.template(name, opts.fixed, opts.defaults); UI.toast('Template diunduh.', 'ok'); } catch (err) { UI.err(err); }
+      try { await Importer.template(name, opts.fixed, opts.defaults, null, opts.textCols); UI.toast('Template diunduh.', 'ok'); } catch (err) { UI.err(err); }
+    });
+    const tf = m.querySelector('[data-tplf]');
+    if (tf) tf.onclick = () => UI.busy(tf, async () => {
+      try { await Importer.template(name, opts.fixed, opts.defaults, opts.filled, opts.textCols); UI.toast('Format diunduh.', 'ok'); } catch (err) { UI.err(err); }
     });
     m.querySelector('[data-in]').onchange = async ev => {
       const file = ev.target.files[0]; ev.target.value = '';
@@ -1491,7 +1516,7 @@ const Importer = {
         out.innerHTML = `<div class="card" style="padding:12px 14px">
             <div class="row wrap" style="gap:14px"><b>${esc(file.name)}</b>
               <span>${num(r.rows.length)} baris terbaca</span>
-              <span class="badge green">${num(valid.length)} siap diimpor</span>
+              <span class="badge green">${num(valid.length)} siap diimpor${opts.action ? ' (' + num(chk.added) + ' baru, ' + num(chk.updated) + ' diperbarui)' : ''}</span>
               ${chk.errors.length ? '<span class="badge red">' + num(chk.errors.length) + ' bermasalah</span>' : ''}</div>
             <div class="tiny muted mt">Kolom dikenali: ${esc(r.matched.map(f => f.l).join(', '))}${r.unknown.length ? ' · <b>diabaikan</b>: ' + esc(r.unknown.join(', ')) : ''}</div>
           </div>
@@ -1678,6 +1703,7 @@ const Dash = {
     $('#page-title').textContent = 'Beranda';
     view.innerHTML = `
       <div class="page-head"><div><h2>Assalamu'alaikum, ${esc(u.fullName.split(',')[0])}</h2><p>${fDate(today(), true)}</p></div></div>
+      ${d.profile ? '<a class="card list-item mb" style="padding:14px 16px" href="#/guru/saya"><span class="li-ico yellow">' + icon('camera', 'sm') + '</span><div class="grow"><div class="li-title">Lengkapi profil Anda (' + d.profile.pct + '%)</div><div class="li-sub">Belum diisi: ' + esc(d.profile.missing.slice(0, 4).join(', ')) + (d.profile.missing.length > 4 ? ', dan ' + (d.profile.missing.length - 4) + ' lainnya' : '') + '</div></div>' + icon('chevronRight', 'sm') + '</a>' : ''}
       <div class="dash-grid" style="margin-top:0">
         <div class="span-5"><div class="clock-card">
           <div class="row between"><span class="status-pill">${icon('userCheck', 'sm')} Absensi hari ini</span>${a ? '<span class="status-pill">' + esc(lbl(a.status)) + '</span>' : ''}</div>
@@ -2768,7 +2794,9 @@ App.register('master/:entity', 'Master Data', (view, ent) => {
   if (!Entity.meta(ent)) { view.innerHTML = UI.empty('Tidak ada akses', '', 'shield'); return; }
   view.innerHTML = `<div class="page-head"><div><h2>Master Data</h2><p>Data induk guru, karyawan, siswa, kelas, jurusan, mata pelajaran, dan tahun pelajaran.</p></div></div>
     <div class="tabs">${tabs.map(t => '<a class="tab ' + (t[0] === ent ? 'active' : '') + '" href="#/master/' + t[0] + '">' + t[1] + '</a>').join('')}</div><div id="ms"></div>`;
-  Entity.table($('#ms'), ent);
+  // Guru: impor gabungan data induk + biodata (JsProfilGuru)
+  Entity.table($('#ms'), ent, ent === 'teachers' && App.scope('teacher_profiles') === 'ALL' && App.can('teacher_profiles', 'update')
+    ? { onImport: async reload => { try { await Guru.importOpen(reload); } catch (e) { UI.err(e); } } } : undefined);
 });
 
 /* ============================ PERSETUJUAN ============================ */
@@ -2901,7 +2929,7 @@ App.register('profil', 'Profil', view => {
       <div class="card card-pad span-5"><div class="row"><div class="avatar" style="width:64px;height:64px;font-size:22px">${esc(initials(u.fullName))}</div><div><h3>${esc(u.fullName)}</h3><div class="muted small">${esc(u.username)} · ${esc(u.roleName)}${u.field ? ' · ' + esc(lbl(u.field)) : ''}</div></div></div>
         <div class="form-grid mt"><div class="field"><label>Email</label><div>${esc(u.email || '—')}</div></div><div class="field"><label>Terhubung ke</label><div>${u.teacherId ? 'Guru: ' + esc(L.name('teachers', u.teacherId)) : u.employeeId ? 'Karyawan: ' + esc(L.name('employees', u.employeeId)) : '—'}</div></div>
         <div class="field"><label>Jurusan</label><div>${esc(L.name('departments', u.departmentId))}</div></div></div>
-        <div class="row mt"><button class="btn" id="pf-theme">${icon('moon')}Ganti tema terang/gelap</button></div></div>
+        <div class="row wrap mt">${u.teacherId ? '<a class="btn primary" href="#/guru/saya">' + icon('teacher') + 'Foto & biodata saya</a>' : ''}<button class="btn" id="pf-theme">${icon('moon')}Ganti tema terang/gelap</button></div></div>
       <form class="card card-pad span-7 stack" id="pf-pw"><h3>Ganti kata sandi</h3>
         <div class="field"><label>Kata sandi lama</label><input class="input" type="password" name="old" autocomplete="current-password" required></div>
         <div class="form-grid"><div class="field"><label>Kata sandi baru</label><input class="input" type="password" name="n1" minlength="8" autocomplete="new-password" required></div>
@@ -2986,7 +3014,7 @@ App.register('admin/hak-akses', 'Hak Akses', async view => {
     supervision: 'Supervisi guru', kpi: 'KPI & kinerja guru', meetings: 'Rapat & keputusan', calendar: 'Kalender pendidikan', curriculum: 'Administrasi guru',
     dept_dev: 'Pengembangan jurusan', facilities: 'Inventaris sarpras', facility_requests: 'Pengajuan sarpras', letters: 'Persuratan & arsip',
     finance: 'Keuangan', fund_requests: 'Pengajuan dana', ppdb: 'PPDB & branding', partners: 'Kemitraan & alumni', ai: 'SMART AI', integrations: 'Integrasi',
-    soal: 'SISOAL: paket soal', soal_bank: 'SISOAL: bank soal', soal_jadwal: 'SISOAL: jadwal ujian', soal_cetak: 'SISOAL: cetak naskah' };
+    teacher_profiles: 'Profil & biodata guru', soal: 'SISOAL: paket soal', soal_bank: 'SISOAL: bank soal', soal_jadwal: 'SISOAL: jadwal ujian', soal_cetak: 'SISOAL: cetak naskah' };
   const editable = App.can('permissions', 'update');
   view.innerHTML = `<div class="page-head"><div><h2>Hak Akses (RBAC)</h2><p>r=lihat · c=tambah · u=ubah · d=hapus · a=setujui. Cakupan: ALL semua data, DEPT jurusan sendiri, OWN milik/terkait sendiri. Semua izin diperiksa di server.</p></div>
     ${editable ? '<button class="btn primary" id="pm-save" data-busy="Menyimpan…">' + icon('check') + 'Simpan perubahan</button>' : ''}</div>
@@ -7186,6 +7214,120 @@ const CbtAdmin = {
 };
 App.register('cbt', 'Ujian CBT', v => CbtAdmin.render(v));
 App.register('cbt/:id', 'Ujian CBT', (v, p) => CbtAdmin.detail(v, Array.isArray(p) ? p[0] : p));
+</script>
+
+  <script>
+/* =====================================================================
+   JsProfilGuru — profil guru: daftar, detail, biodata, foto, impor massal
+   ===================================================================== */
+const Guru = {
+  avatar(name, photo, size) {
+    const s = 'width:' + size + 'px;height:' + size + 'px;flex:none;';
+    return photo ? '<img src="' + esc(photo) + '" alt="" style="' + s + 'border-radius:50%;object-fit:cover">'
+      : '<div class="avatar" style="' + s + 'font-size:' + Math.round(size / 2.8) + 'px">' + esc(initials(name)) + '</div>';
+  },
+  color(pct) { return pct >= 90 ? 'green' : pct >= 50 ? 'yellow' : 'red'; },
+
+  /* Potong foto menjadi persegi 160 px */
+  async square(file) {
+    const url = await readImage(file, 900);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const c = document.createElement('canvas'), m = Math.min(img.width, img.height); c.width = c.height = 160;
+    /* foto tegak: ambil agak ke atas supaya wajah tidak terpotong */
+    c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 4, m, m, 0, 0, 160, 160);
+    return c.toDataURL('image/jpeg', 0.85);
+  },
+
+  /* ---------- Impor massal ---------- */
+  async importOpen(onDone) {
+    const r = await rpc('guru.template', {});
+    App.state.entities.guruProfil = { title: 'Guru dan Biodata', icon: 'teacher', fields: r.fields, canCreate: true, scope: 'ALL' };
+    Importer.open('guruProfil', { action: 'guru.import', filled: r.rows, textCols: ['nip', 'nuptk', 'phone', 'certNumber'],
+      note: 'Guru yang sudah ada dicocokkan lewat NUPTK, lalu NIP, lalu nama persis, kemudian <b>diperbarui</b>; yang belum ada <b>ditambahkan</b>. Sel kosong tidak menghapus data lama. Foto diunggah lewat halaman profil.',
+      onDone: () => { L.refresh().catch(() => {}); if (onDone) onDone(); } });
+  },
+
+  /* ---------- Daftar ---------- */
+  async list(view) {
+    if (App.scope('teacher_profiles') !== 'ALL') { if (App.state.user.teacherId) location.replace('#/guru/saya'); else view.innerHTML = UI.empty('Tidak ada akses', '', 'shield'); return; }
+    view.innerHTML = UI.skeleton(5);
+    const d = await rpc('guru.list', {});
+    const act = d.rows.filter(r => r.status === 'AKTIF'), full = act.filter(r => r.pct === 100).length;
+    view.innerHTML = `<div class="page-head"><div><h2>Profil Guru</h2><p>${num(act.length)} guru aktif · ${num(full)} biodata sudah lengkap</p></div>
+        ${d.canImport ? '<button class="btn" id="gr-imp" data-busy="Menyiapkan…">' + icon('upload', 'sm') + 'Impor dari Excel</button>' : ''}</div>
+      <div class="toolbar"><input class="input grow" id="gr-q" placeholder="Cari nama, NIP, atau NUPTK…">
+        <select class="input" id="gr-f" style="width:auto"><option value="">Guru aktif</option><option value="B">Biodata belum lengkap</option><option value="N">Nonaktif</option></select></div>
+      <div class="card card-pad" id="gr-list"></div>`;
+    const draw = () => {
+      const q = $('#gr-q').value.trim().toLowerCase(), f = $('#gr-f').value;
+      const rows = d.rows.filter(r => (f === 'N' ? r.status !== 'AKTIF' : r.status === 'AKTIF') && (f !== 'B' || r.pct < 100) &&
+        (!q || [r.fullName, r.nip, r.nuptk, r.position].join(' ').toLowerCase().indexOf(q) >= 0));
+      $('#gr-list').innerHTML = rows.length ? '<div class="list">' + rows.map(r => '<a class="list-item" href="#/guru/' + esc(r.id) + '">' + Guru.avatar(r.fullName, r.photo, 44) +
+        '<div class="grow"><div class="li-title">' + esc(r.fullName) + '</div><div class="li-sub">' + esc([r.position, r.departmentId ? L.name('departments', r.departmentId) : ''].filter(Boolean).join(' · ') || 'Guru') + '</div></div>' +
+        '<span class="badge ' + Guru.color(r.pct) + '">' + r.pct + '%</span>' + icon('chevronRight', 'sm') + '</a>').join('') + '</div>' : UI.empty('Tidak ada guru', 'Tidak ada yang cocok dengan pencarian ini.', 'teacher');
+    };
+    $('#gr-q').oninput = draw; $('#gr-f').onchange = draw; draw();
+    const imp = $('#gr-imp');
+    if (imp) imp.onclick = () => UI.busy(imp, async () => { try { await Guru.importOpen(() => App.route(true)); } catch (e) { UI.err(e); } });
+  },
+
+  /* ---------- Detail ---------- */
+  async detail(view, id) {
+    view.innerHTML = UI.skeleton(5);
+    let d;
+    try { d = await rpc('guru.get', { id }); } catch (e) { view.innerHTML = UI.empty('Profil tidak dapat dibuka', e.message || '', 'teacher'); return; }
+    const t = d.teacher, b = d.bio, s = d.summary, bulan = BULAN[Number(d.month.substr(5)) - 1];
+    const cards = [];
+    if (s.attendance) cards.push(Dash.statCard({ label: 'Kehadiran ' + bulan, icon: 'userCheck', value: pctTxt(s.attendance.pct), sub: s.attendance.hadir + ' hadir · ' + s.attendance.terlambat + ' terlambat · ' + (s.attendance.izin + s.attendance.sakit) + ' izin/sakit', color: 'em' }));
+    if (s.journal) cards.push(Dash.statCard({ label: 'Jurnal ' + bulan, icon: 'journal', value: s.journal.scheduled ? pctTxt(s.journal.journaled / s.journal.scheduled * 100) : '—', sub: s.journal.scheduled ? s.journal.journaled + ' dari ' + s.journal.scheduled + ' sesi terisi' : 'Belum ada sesi mengajar', color: 'em' }));
+    if (s.supervision) { const x = s.supervision[0]; cards.push(Dash.statCard({ label: 'Supervisi terakhir', icon: 'eye', value: x ? num(x.score) : '—', sub: x ? esc(x.predicate || '') + ' · ' + fDate(x.date) : 'Belum pernah disupervisi', color: 'em' })); }
+    if (s.kpi) { const x = s.kpi[s.kpi.length - 1]; cards.push(Dash.statCard({ label: 'Nilai kinerja (KPI)', icon: 'award', value: x ? num(x.value) : '—', sub: x ? esc(x.period) : 'Belum dinilai', color: 'em' })); }
+    if (s.docs) cards.push(Dash.statCard({ label: 'Administrasi guru', icon: 'file', value: s.docs.done + ' <small>/ ' + s.docs.total + '</small>', sub: 'Dokumen terverifikasi', color: 'em' }));
+    const item = (l, v, full) => '<div class="field' + (full ? ' full' : '') + '"><label>' + esc(l) + '</label><div style="white-space:pre-line;overflow-wrap:anywhere">' + (v || '—') + '</div></div>';
+    const bio = [item('Status kepegawaian', esc(t.employmentStatus))]
+      .concat(d.fields.map(f => { const v = f.m ? t[f.k] : b[f.k];
+        return item(f.l, f.t === 'date' ? (v ? fDate(v) : '') : f.t === 'bool' ? (v ? 'Ya' : 'Belum') : f.ol && v ? esc(Entity.fieldValue(f, { [f.k]: v })) : esc(v), f.t === 'textarea'); }));
+    const days = {}; d.schedule.forEach(x => (days[x.day] = days[x.day] || []).push(x));
+    view.innerHTML = `${App.scope('teacher_profiles') === 'ALL' ? '<a class="btn sm ghost mb" href="#/guru">← Semua guru</a>' : ''}
+      <div class="card card-pad"><div class="row wrap" style="gap:18px">${Guru.avatar(t.fullName, b.photo, 96)}
+        <div class="grow" style="min-width:200px"><h2>${esc(t.fullName)}</h2><div class="muted">${esc([t.position, t.departmentId ? L.name('departments', t.departmentId) : ''].filter(Boolean).join(' · ') || 'Guru')}</div>
+          <div class="row wrap mt" style="gap:6px">${statusBadge(t.status)}${t.isProductive ? '<span class="badge em">Guru produktif</span>' : ''}${b.certified ? '<span class="badge gold">Bersertifikat pendidik</span>' : ''}${d.homeroom.map(c => '<span class="badge blue">Wali kelas ' + esc(c) + '</span>').join('')}</div></div>
+        ${d.canEdit ? '<div class="row wrap" style="gap:8px"><button class="btn primary" id="gr-edit">' + icon('edit', 'sm') + 'Ubah biodata</button><label class="btn">' + icon('camera', 'sm') + 'Ganti foto<input type="file" hidden accept=".jpg,.jpeg,.png,.webp" id="gr-ph"></label>' + (b.photo ? '<button class="btn ghost" id="gr-phx">Hapus foto</button>' : '') + '</div>' : ''}</div>
+        <div class="mt"><div class="row between small mb"><span>Kelengkapan biodata</span><b>${d.complete.pct}%</b></div>${UI.progress(d.complete.pct, null, Guru.color(d.complete.pct))}
+          ${d.complete.missing.length ? '<div class="tiny muted mt">Belum diisi: ' + esc(d.complete.missing.join(', ')) + '</div>' : ''}</div></div>
+      ${cards.length ? '<div class="stats mt">' + cards.join('') + '</div>' : ''}
+      <div class="dash-grid">
+        <div class="card span-7"><div class="card-h">${icon('teacher')}<h3>Biodata</h3></div><div class="card-b"><div class="form-grid">${bio.join('')}</div></div></div>
+        <div class="span-5 stack"><div class="card"><div class="card-h">${icon('clock')}<h3>Jadwal mengajar (${d.schedule.length} sesi/minggu)</h3></div><div class="card-b">
+          ${d.schedule.length ? Object.keys(days).map(k => '<div class="mb"><b class="small">' + esc(k) + '</b>' + days[k].map(x => '<div class="small">' + esc(x.start) + '–' + esc(x.end) + ' · ' + esc(x.className) + ' · ' + esc(x.subject) + '</div>').join('') + '</div>').join('') : '<div class="small muted">Belum ada jadwal mengajar.</div>'}</div></div>
+          ${s.supervision && s.supervision.length ? '<div class="card"><div class="card-h">' + icon('eye') + '<h3>Riwayat supervisi</h3></div><div class="card-b">' + s.supervision.map(x => '<div class="row between small mb"><span>' + fDate(x.date) + '</span><span>' + num(x.score) + ' · ' + esc(x.predicate || '—') + '</span></div>').join('') + '</div></div>' : ''}</div>
+      </div>`;
+    if (!d.canEdit) return;
+    $('#gr-edit').onclick = () => Guru.edit(d);
+    const photo = async v => { try { await rpc('guru.photo', { id: t.id, photo: v }); UI.toast(v ? 'Foto diperbarui.' : 'Foto dihapus.', 'ok'); App.route(true); } catch (e) { UI.err(e); } };
+    $('#gr-ph').onchange = async ev => {
+      const file = ev.target.files[0]; ev.target.value = '';
+      if (!file) return;
+      try { await photo(await Guru.square(file)); } catch (e) { UI.err(e); }
+    };
+    const x = $('#gr-phx'); if (x) x.onclick = () => UI.busy(x, () => photo(''));
+  },
+  edit(d) {
+    const val = f => f.m ? d.teacher[f.k] : d.bio[f.k];
+    const m = UI.modal({ title: 'Ubah biodata', size: 'wide', body: '<form class="form-grid" data-form>' + d.fields.map(f =>
+      '<div class="field' + (f.t === 'textarea' || f.t === 'bool' ? ' full' : '') + '">' + (f.t === 'bool' ? '' : '<label for="f_' + f.k + '">' + esc(f.l) + '</label>') + Entity.inputHtml(f, val(f)) + '</div>').join('') +
+      '</form><div class="tiny muted mt">Nama, jabatan, jurusan, dan status diubah oleh Tata Usaha lewat Master Data.</div>',
+      footer: '<button class="btn" data-cancel>Batal</button><button class="btn primary" data-ok data-busy="Menyimpan…">' + icon('check', 'sm') + 'Simpan</button>' });
+    m.querySelector('[data-cancel]').onclick = () => m.close();
+    const save = () => UI.busy(m.querySelector('[data-ok]'), async () => {
+      try { await rpc('guru.save', { id: d.teacher.id, data: Entity.collect(m.querySelector('[data-form]'), d.fields) }); m.close(); UI.toast('Biodata disimpan.', 'ok'); App.route(true); } catch (e) { UI.err(e); }
+    });
+    m.querySelector('[data-ok]').onclick = save;
+    m.querySelector('[data-form]').onsubmit = e => { e.preventDefault(); save(); };
+  }
+};
+App.register('guru', 'Profil Guru', v => Guru.list(v));
+App.register('guru/:id', 'Profil Guru', (v, id) => Guru.detail(v, id));
 </script>
 
   <script>if (window.__SH_READY__) App.start(); else document.getElementById('root').innerHTML = '<div style="max-width:460px;margin:15vh auto;padding:24px;text-align:center;font-family:system-ui"><h2>Aplikasi belum dikonfigurasi</h2><p>Isi <b>GAS_URL</b> di berkas config.js dengan alamat Web App Apps Script (diakhiri /exec).</p></div>';</script>
