@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.11.1-202612070509">
+  <meta name="sh-build" content="3.12.0-202612070526">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.11.1'; </script>
+  <script>window.APP_VERSION = '3.12.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -5295,6 +5295,21 @@ App.register('soal/paket/:id', 'Paket Soal', (v, id) => { SoalB.sub = SoalB.last
 .pt-empty{background:#fff;border:1px dashed #cfd6e0;border-radius:16px;padding:22px;color:#56657a;font-size:15px;text-align:center}
 .pt-off{max-width:480px;margin:18vh auto;padding:28px;text-align:center}
 @media (max-width:640px){.pt-nav{display:none}.pt-hero .pt-wrap{padding-top:34px;padding-bottom:40px}.pt-ppdb{padding:22px}.pt-ppdb h2{font-size:24px}}
+/* ---- Bagian bebas (Visi Misi, Sambutan, dst.) ---- */
+.pt-xs{display:flex;flex-direction:column;gap:20px;padding-top:44px}
+.pt-x{background:#fff;border:1px solid #e4e8ee;border-radius:20px;overflow:hidden;display:flex;flex-wrap:wrap;scroll-margin-top:16px}
+.pt-x-img{flex:1 1 300px;min-width:0;background:#e3e8ef}
+.pt-x-img img{width:100%;height:100%;min-height:240px;max-height:460px;object-fit:cover;display:block}
+.pt-x-b{flex:2 1 380px;min-width:0;padding:30px}
+.pt-x:nth-child(even) .pt-x-img{order:2}
+.pt-x-b h2{font-size:26px;line-height:1.25;margin:0 0 14px;font-weight:800}
+.pt-x-b h3{font-size:17px;margin:18px 0 6px;font-weight:800}
+.pt-x-b p,.pt-x-b li{font-size:15.5px;line-height:1.7;color:#4a5a70;margin:0 0 10px;overflow-wrap:anywhere}
+.pt-x-b ul,.pt-x-b ol{margin:0 0 10px;padding-left:24px}.pt-x-b ul{list-style:disc}.pt-x-b ol{list-style:decimal}.pt-x-b li{margin-bottom:6px}
+.pm .pt-xs{padding-top:56px}.pm .pt-xs:not(.end){padding-bottom:56px}.pm .pt-xs.end{padding-top:0;padding-bottom:72px}
+.pm .pt-x-b h2{color:#065f46}.pm .pt-x-b h2::after{content:"";display:block;width:48px;height:4px;border-radius:4px;background:#d4a12a;margin-top:10px}
+.pm .pt-x-b h3{color:#065f46}
+@media (max-width:640px){.pt-x-b{padding:22px}.pt-x:nth-child(even) .pt-x-img{order:0}}
 /* ---- Tema MODERN (emerald + emas), dipilih lewat setting PORTAL_THEME ---- */
 .pm{background:#f4f6f8}
 .pm [id^="pt-"]{scroll-margin-top:84px}
@@ -5453,6 +5468,33 @@ const Portal = {
       '<div class="pt-cat">' + esc(Portal.catLabel(n.category)) + '</div><h3>' + esc(n.title) + '</h3>' + body + '</div></article>';
   },
 
+  /* Teks polos → paragraf, daftar (- atau 1.), dan subjudul (baris pendek berakhiran titik dua). */
+  richText(text) {
+    let out = '', list = '';
+    const close = () => { if (list) { out += '</' + list + '>'; list = ''; } };
+    String(text || '').split(/\r?\n/).forEach(raw => {
+      const t = raw.trim(), b = /^[-•]\s+(.+)$/.exec(t), n = /^(\d{1,2})[.)]\s+(.+)$/.exec(t);
+      if (!t) return;
+      if (b || n) {
+        const kind = b ? 'ul' : 'ol';
+        if (list !== kind) { close(); out += '<' + kind + (n ? ' start="' + n[1] + '"' : '') + '>'; list = kind; }
+        out += '<li>' + esc(b ? b[1] : n[2]) + '</li>';
+        return;
+      }
+      close();
+      out += t.length <= 60 && t.slice(-1) === ':' ? '<h3>' + esc(t.slice(0, -1)) + '</h3>' : '<p>' + esc(t) + '</p>';
+    });
+    close();
+    return out;
+  },
+  sectionsHtml(pos, cls) {
+    const xs = (Portal.data.sections || []).filter(x => x.position === pos);
+    return xs.length ? '<div class="pt-xs' + (cls || '') + '">' + xs.map(x => '<section class="pt-x" id="pt-x-' + esc(x.id) + '" aria-label="' + esc(x.title) + '">' +
+      (x.image ? '<div class="pt-x-img"><img src="' + esc(x.image) + '" alt="' + esc(x.title) + '" loading="lazy" referrerpolicy="no-referrer"></div>' : '') +
+      '<div class="pt-x-b"><h2>' + esc(x.title) + '</h2>' + Portal.richText(x.body) + '</div></section>').join('') + '</div>' : '';
+  },
+  sectionLinks() { return (Portal.data.sections || []).filter(x => x.menu).slice(0, 4).map(x => '<a href="#pt-x-' + esc(x.id) + '">' + esc(x.title) + '</a>').join(''); },
+
   render(root) {
     if (Portal.data.theme === 'MODERN') return Portal.renderModern(root);
     const d = Portal.data, s = d.school, c = d.contact || {}, pp = d.ppdb || {};
@@ -5465,7 +5507,7 @@ const Portal = {
     root.innerHTML = `<div class="pt">
       <header class="pt-top"><div class="pt-wrap">
         <div class="pt-brand"><div class="pt-logo">${Portal.logo}</div><div style="min-width:0"><div class="pt-name">${esc(s.name)}</div><div class="pt-sub">${esc(s.city || s.address || 'Portal informasi sekolah')}</div></div></div>
-        <nav class="pt-nav" aria-label="Menu portal"><a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-majors">Program Keahlian</a><a href="#pt-contact">Kontak</a></nav>
+        <nav class="pt-nav" aria-label="Menu portal">${Portal.sectionLinks()}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-majors">Program Keahlian</a><a href="#pt-contact">Kontak</a></nav>
         ${Portal.enterBtn('navy')}
       </div></header>
       <section class="pt-hero"><div class="pt-wrap">
@@ -5478,6 +5520,7 @@ const Portal = {
         ${pinned ? Portal.newsCard(pinned, true) : ''}
       </div></section>
       <div class="pt-wrap">
+        ${Portal.sectionsHtml('ATAS')}
         <div class="pt-main">
           <section class="pt-col" id="pt-news" aria-label="Pengumuman">
             <div class="pt-head"><h2 class="pt-h2">Pengumuman</h2>
@@ -5501,6 +5544,7 @@ const Portal = {
           <div class="pt-grid">${d.majors.map(m => '<article class="pt-major"><h3>' + esc(m.name) + '</h3>' + (m.description || m.vision ? '<p class="pt-body">' + esc(m.description || m.vision) + '</p>' : '') + (m.competencies ? '<p class="pt-sub" style="margin:8px 0 0">' + esc(m.competencies) + '</p>' : '') + '</article>').join('')}</div></section>` : ''}
         ${d.gallery.length ? `<section class="pt-sec" aria-label="Galeri"><h2 class="pt-h2" style="margin-bottom:16px">Prestasi &amp; Galeri</h2>
           <div class="pt-gal">${d.gallery.map(g => '<figure><img src="' + esc(g.imageUrl) + '" alt="' + esc(g.title) + '" loading="lazy" referrerpolicy="no-referrer"><figcaption>' + esc(g.title) + '</figcaption></figure>').join('')}</div></section>` : ''}
+        ${Portal.sectionsHtml('BAWAH')}
       </div>
       <footer class="pt-foot" id="pt-contact"><div class="pt-wrap">
         <div style="flex:2 1 300px"><div style="font-weight:800;font-size:18px;color:#fff">${esc(s.name)}</div>
@@ -5580,7 +5624,7 @@ const Portal = {
     root.innerHTML = `<div class="pt pm">
       <header class="pm-top"><div class="pt-wrap">
         <div class="pt-brand" style="flex:0 1 auto"><div class="pt-logo">${Portal.logo}</div><div style="min-width:0"><div class="pt-name">${esc(s.name)}</div><div class="pm-sub">${esc(s.city || 'Portal informasi sekolah')}</div></div></div>
-        <nav class="pt-nav" aria-label="Menu portal">${d.majors.length ? '<a href="#pt-majors">Program</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-contact">Kontak</a></nav>
+        <nav class="pt-nav" aria-label="Menu portal">${Portal.sectionLinks()}${d.majors.length ? '<a href="#pt-majors">Program</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-contact">Kontak</a></nav>
         ${Portal.enterBtn('em')}
       </div></header>
       <section class="pm-hero">
@@ -5597,7 +5641,7 @@ const Portal = {
         </div>
         ${vals.length ? '<div class="pt-wrap"><div class="pm-vals">' + vals.map(v => '<div class="pm-val"><i>' + esc(v.charAt(0).toUpperCase()) + '</i><b>' + esc(v) + '</b></div>').join('') + '</div></div>' : '<div style="height:20px"></div>'}
       </section>
-      ${majors}${news}${gallery}
+      <div class="pt-wrap">${Portal.sectionsHtml('ATAS')}</div>${majors}${news}${gallery}<div class="pt-wrap">${Portal.sectionsHtml('BAWAH', d.gallery.length ? ' end' : '')}</div>
       ${ppdbOn ? `<section class="pm-ppdb" id="pt-ppdb" aria-label="PPDB"><div class="pt-wrap">
           <div style="flex:1 1 460px;min-width:0"><small>PPDB ${esc(pp.year || '')}</small><h2>Pendaftaran siswa baru sudah dibuka</h2>
             <p>${esc(pp.info || 'Hubungi Tata Usaha sekolah untuk informasi syarat dan jadwal pendaftaran.')}</p></div>
@@ -5605,7 +5649,7 @@ const Portal = {
         </div></section>` : ''}
       <footer class="pm-foot" id="pt-contact"><div class="pt-wrap">
         <div class="col"><b style="font-size:17px">${esc(s.name)}</b><span>${esc(s.address)}</span>${s.tagline ? '<span style="opacity:.85"><i>' + esc(s.tagline) + '</i></span>' : ''}</div>
-        <div class="col"><b>Navigasi</b>${d.majors.length ? '<a href="#pt-majors">Program keahlian</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}</div>
+        <div class="col"><b>Navigasi</b>${Portal.sectionLinks()}${d.majors.length ? '<a href="#pt-majors">Program keahlian</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}</div>
         <div class="col"><b>Kontak</b>${wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp Tata Usaha</a>' : ''}${c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''}${c.mapsUrl ? '<a href="' + esc(c.mapsUrl) + '" target="_blank" rel="noopener">Lokasi di Google Maps</a>' : ''}${!wa && !c.email && !c.mapsUrl ? '<span>Datang langsung ke kantor Tata Usaha.</span>' : ''}</div>
         <div class="col"><b>Untuk guru &amp; staf</b><span>Masuk ke SMART HEADMASTER untuk absensi, nilai, dan administrasi sekolah.</span><div>${Portal.enterBtn('gold')}</div></div>
       </div><div class="pt-wrap"><div class="pm-copy">© ${String(d.today || '').substr(0, 4) || new Date().getFullYear()} ${esc(s.name)} · Isi diterbitkan oleh pihak sekolah.</div></div></footer>
@@ -5619,7 +5663,7 @@ const PortalAdmin = {
   tab: 'isi',
   async render(view) {
     const sm = await rpc('portal.summary');
-    const tabs = [['isi', 'Isi portal']].concat(sm.canPublish ? [['atur', 'Pengaturan portal']] : []);
+    const tabs = [['isi', 'Isi portal']].concat(sm.canPublish ? [['bagian', 'Bagian portal'], ['atur', 'Pengaturan portal']] : []);
     if (!tabs.some(t => t[0] === PortalAdmin.tab)) PortalAdmin.tab = 'isi';
     const k = sm.counts;
     view.innerHTML = `<div class="page-head"><div><h2>Portal Informasi</h2><p>${sm.canPublish ? 'Isi yang Anda terbitkan tampil di portal publik (Blogger & layar depan aplikasi). Usulan guru menunggu persetujuan Anda.' : 'Tulis usulan pengumuman atau agenda. Kepala Sekolah / TU yang menerbitkannya ke portal.'}</p></div>
@@ -5631,7 +5675,49 @@ const PortalAdmin = {
     $$('.tab', view).forEach(t => t.onclick = () => { PortalAdmin.tab = t.dataset.t; PortalAdmin.render(view); });
     const el = $('#pa-body');
     if (PortalAdmin.tab === 'atur') return PortalAdmin.settings(el, sm);
+    if (PortalAdmin.tab === 'bagian') return PortalAdmin.sections(el);
     Entity.table(el, 'portalPosts', { noImport: true, onChange: () => PortalAdmin.render(view) });
+  },
+
+  /* Contoh siap pakai. Teks [Tulis …] wajib diganti; server menolak menampilkannya. */
+  TEMPLATES: [
+    ['Visi & Misi', 'ATAS', 'Visi:\n[Tulis visi sekolah]\n\nMisi:\n1. [Tulis misi pertama]\n2. [Tulis misi kedua]\n3. [Tulis misi ketiga]'],
+    ['Sambutan Kepala Sekolah', 'ATAS', 'Assalamu\'alaikum warahmatullahi wabarakatuh.\n\n[Tulis isi sambutan]\n\nWassalamu\'alaikum warahmatullahi wabarakatuh.\n\n[Tulis nama kepala sekolah]'],
+    ['Sejarah Sekolah', 'BAWAH', '[Tulis sejarah singkat sekolah]'],
+    ['Fasilitas', 'BAWAH', '- [Tulis fasilitas pertama]\n- [Tulis fasilitas kedua]'],
+    ['Ekstrakurikuler', 'BAWAH', '- [Tulis kegiatan pertama]\n- [Tulis kegiatan kedua]']
+  ],
+  async sections(el) {
+    el.innerHTML = UI.skeleton(4);
+    let rows;
+    try { rows = (await rpc('entity.list', { entity: 'portalSections', pageSize: 100 })).rows; }
+    catch (e) { el.innerHTML = UI.empty('Gagal memuat bagian portal', e.message, 'alert'); return; }
+    const reload = () => PortalAdmin.sections(el);
+    const form = row => Entity.form('portalSections', row, { onSaved: reload, afterRender: f => {
+      const t = f.querySelector('[name=body]'); t.rows = 11; t.style.minHeight = '220px';
+      t.insertAdjacentHTML('afterend', '<div class="tiny faint" style="margin-top:4px">Awali baris dengan <b>1.</b> atau <b>-</b> untuk membuat daftar. Baris pendek yang diakhiri titik dua, mis. <b>Visi:</b>, menjadi subjudul.</div>');
+    } });
+    const left = PortalAdmin.TEMPLATES.filter(t => !rows.some(r => r.title.toLowerCase() === t[0].toLowerCase()));
+    el.innerHTML = `<div class="card card-pad mb stack"><div class="row between wrap"><div class="small muted">Tambahkan bagian apa saja ke portal depan: visi misi, sambutan, sejarah, dan lainnya.</div>
+        <button class="btn primary" data-new>${icon('plus', 'sm')}Tambah bagian</button></div>
+        ${left.length ? '<div class="row wrap" style="gap:8px"><span class="small">Mulai dari contoh:</span>' + left.map(t => '<button class="btn sm" data-tpl="' + PortalAdmin.TEMPLATES.indexOf(t) + '">' + esc(t[0]) + '</button>').join('') + '</div>' : ''}</div>
+      <div class="card">${rows.length ? rows.map((r, i) => `<div class="row wrap" style="gap:10px;padding:14px 18px;${i ? 'border-top:1px solid var(--border)' : ''}">
+        <span class="row" style="gap:4px"><button class="btn sm" data-mv="${i},-1" aria-label="Naikkan ${esc(r.title)}" ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-mv="${i},1" aria-label="Turunkan ${esc(r.title)}" ${i < rows.length - 1 ? '' : 'disabled'}>↓</button></span>
+        <div style="flex:1 1 200px;min-width:0"><b>${esc(r.title)}</b><div class="tiny faint">${r.position === 'BAWAH' ? 'Di bawah pengumuman' : 'Di atas pengumuman'}${r.imageUrl ? ' · ada foto' : ''}</div></div>
+        <span class="badge ${r.isActive ? 'green' : ''}">${r.isActive ? 'Tampil' : 'Disembunyikan'}</span>
+        <button class="btn sm" data-tog="${i}">${r.isActive ? 'Sembunyikan' : 'Tampilkan'}</button><button class="btn sm" data-ed="${i}">${icon('edit', 'sm')}Ubah</button></div>`).join('') : UI.empty('Belum ada bagian', 'Pilih salah satu contoh di atas atau klik Tambah bagian.', 'file')}</div>`;
+    el.querySelector('[data-new]').onclick = () => form({});
+    $$('[data-tpl]', el).forEach(b => b.onclick = () => { const t = PortalAdmin.TEMPLATES[b.dataset.tpl]; form({ title: t[0], position: t[1], body: t[2] }); });
+    $$('[data-ed]', el).forEach(b => b.onclick = () => form(rows[b.dataset.ed]));
+    $$('[data-tog]', el).forEach(b => b.onclick = () => UI.busy(b, async () => {
+      const r = rows[b.dataset.tog];
+      try { await rpc('entity.save', { entity: 'portalSections', data: { id: r.id, isActive: !r.isActive } }); await reload(); } catch (e) { UI.err(e); }
+    }));
+    $$('[data-mv]', el).forEach(b => b.onclick = () => UI.busy(b, async () => {
+      const a = b.dataset.mv.split(',').map(Number), ids = rows.map(r => r.id), x = ids.splice(a[0], 1)[0];
+      ids.splice(a[0] + a[1], 0, x);
+      try { await rpc('portal.sectionsOrder', { ids }); await reload(); } catch (e) { UI.err(e); }
+    }));
   },
 
   async settings(el, sm) {
