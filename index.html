@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.11.0-202612070456">
+  <meta name="sh-build" content="3.11.1-202612070509">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.11.0'; </script>
+  <script>window.APP_VERSION = '3.11.1'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -544,7 +544,7 @@ const STATUS_LABEL = {
   DRAFT: 'Draf', DIHAPUSKAN: 'Dihapuskan', LULUS: 'Lulus', PINDAH: 'Pindah', KELUAR: 'Keluar',
   PROSPEK: 'Prospek', DIHUBUNGI: 'Dihubungi', BERMINAT: 'Berminat', MENDAFTAR: 'Mendaftar', DAFTAR_ULANG: 'Daftar ulang', BATAL: 'Batal',
   DICAIRKAN: 'Dicairkan', TERCATAT: 'Tercatat', PENJAJAKAN: 'Penjajakan', BERAKHIR: 'Berakhir', BEKERJA: 'Bekerja', KULIAH: 'Kuliah',
-  WIRAUSAHA: 'Wirausaha', MENCARI_KERJA: 'Mencari kerja', MASUK: 'Penerimaan'
+  WIRAUSAHA: 'Wirausaha', MENCARI_KERJA: 'Mencari kerja', MASUK: 'Penerimaan', BK: 'BK'
 };
 const STATUS_COLOR = {
   SELESAI: 'green', HADIR: 'green', DISETUJUI: 'green', TERISI: 'green', AKTIF: 'green', DALAM_PROSES: 'blue', DIKERJAKAN: 'blue',
@@ -2956,7 +2956,7 @@ const Users = {
       const q = $('#us-q').value.toLowerCase(), role = $('#us-role').value;
       const list = rows.filter(r => (!role || r.roleCode === role) && (r.fullName + ' ' + r.username).toLowerCase().indexOf(q) >= 0);
       $('#us-body').innerHTML = list.length ? '<div class="tbl-wrap"><table class="tbl cards"><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Terhubung</th><th>Login terakhir</th><th>Status</th></tr></thead><tbody>' +
-        list.map(r => '<tr class="click" data-id="' + esc(r.id) + '"><td class="primary-cell" data-label="Nama">' + esc(r.fullName) + '</td><td data-label="Username">' + esc(r.username) + '</td><td data-label="Peran">' + esc(r.roleName) + (r.field ? ' · ' + esc(lbl(r.field)) : '') + '</td><td data-label="Terhubung" class="small">' + (r.teacherId ? 'Guru' : r.employeeId ? 'Karyawan' : '—') + '</td><td data-label="Login" class="small">' + esc(fDateTime(r.lastLoginAt)) + '</td><td data-label="Status">' + statusBadge(r.status) + (r.locked ? ' <span class="badge red">Terkunci</span>' : '') + (r.mustChangePassword ? ' <span class="badge gold">Sandi sementara</span>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+        list.map(r => '<tr class="click" data-id="' + esc(r.id) + '"><td class="primary-cell" data-label="Nama">' + esc(r.fullName) + '</td><td data-label="Username">' + esc(r.username) + '</td><td data-label="Peran">' + esc(r.roleName) + (r.field ? ' · ' + esc(lbl(r.field)) : '') + (r.teacherId ? L.list('classes').filter(c => c.homeroomTeacherId === r.teacherId && c.status !== 'NONAKTIF').map(c => ' · Wali kelas ' + esc(c.label)).join('') : '') + '</td><td data-label="Terhubung" class="small">' + (r.teacherId ? 'Guru' : r.employeeId ? 'Karyawan' : '—') + '</td><td data-label="Login" class="small">' + esc(fDateTime(r.lastLoginAt)) + '</td><td data-label="Status">' + statusBadge(r.status) + (r.locked ? ' <span class="badge red">Terkunci</span>' : '') + (r.mustChangePassword ? ' <span class="badge gold">Sandi sementara</span>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
         : UI.empty('Tidak ada pengguna', '', 'users');
       $$('tr[data-id]').forEach(tr => tr.onclick = () => Users.form(rows.find(r => r.id === tr.dataset.id)));
     };
@@ -2973,14 +2973,25 @@ const Users = {
       <div class="field"><label>Email (untuk notifikasi)</label><input class="input" type="email" name="email" value="${esc(u.email || '')}"></div>
       <div class="field"><label>No. HP/WhatsApp (opsional, notifikasi WA)</label><input class="input" type="tel" name="phone" value="${esc(u.phone || '')}" placeholder="0812…"></div>
       <div class="field"><label>Peran</label><select class="input" name="roleCode">${roles.map(r => '<option value="' + r[0] + '"' + (u.roleCode === r[0] ? ' selected' : '') + '>' + r[1] + '</option>').join('')}</select></div>
-      <div class="field"><label>Bidang (untuk Waka)</label><select class="input" name="field"><option value="">—</option>${['KURIKULUM', 'KESISWAAN', 'SARPRAS', 'HUMAS'].map(f => '<option value="' + f + '"' + (u.field === f ? ' selected' : '') + '>' + lbl(f) + '</option>').join('')}</select></div>
+      <div class="field"><label>Bidang Waka / tugas tambahan</label><select class="input" name="field"><option value="">—</option>${[['Bidang Waka', ['KURIKULUM', 'KESISWAAN', 'SARPRAS', 'HUMAS']], ['Tugas tambahan (Waka, Kajur, Guru)', ['BENDAHARA', 'BK']]].map(g => '<optgroup label="' + g[0] + '">' + g[1].map(f => '<option value="' + f + '"' + (u.field === f ? ' selected' : '') + '>' + (f === 'BK' ? 'BK (Bimbingan Konseling)' : lbl(f)) + '</option>').join('') + '</optgroup>').join('')}</select><span class="tiny faint">Bendahara: membuka keuangan. BK: membuka semua catatan kedisiplinan, termasuk yang rahasia.</span></div>
       <div class="field"><label>Jurusan (untuk Kajur)</label><select class="input" name="departmentId">${L.options('departments', u.departmentId, { blank: '—' })}</select></div>
       <div class="field"><label>Terhubung ke data guru</label><select class="input" name="teacherId">${L.options('teachers', u.teacherId, { blank: '—' })}</select></div>
+      <div class="field"><label>Wali kelas</label><select class="input" name="homeroom"></select><span class="tiny faint">Perlu terhubung ke data guru.</span></div>
       <div class="field"><label>Terhubung ke data karyawan</label><select class="input" name="employeeId">${L.options('employees', u.employeeId, { blank: '—' })}</select></div>
       <div class="field"><label>Status</label><select class="input" name="status"><option value="AKTIF">Aktif</option><option value="NONAKTIF"${u.status === 'NONAKTIF' ? ' selected' : ''}>Nonaktif</option></select></div>
       <div class="field full tiny faint">Akun guru/karyawan perlu dihubungkan agar dapat absen, mengisi jurnal, dan melihat jadwal sendiri.${isNew ? ' Kata sandi sementara dibuat otomatis dan ditampilkan sekali.' : ''}</div></form>`,
       footer: (!isNew && App.can('users', 'update') ? '<button class="btn" data-reset style="margin-right:auto">' + icon('key', 'sm') + 'Reset kata sandi</button>' : '') + '<button class="btn" data-c>Batal</button><button class="btn primary" data-s data-busy="Menyimpan…">Simpan</button>' });
     const f = m.querySelector('[data-f]');
+    // Wali kelas mengikuti guru yang dipilih; dikirim ke server hanya bila pilihannya diubah
+    const classes = L.list('classes').filter(c => c.status !== 'NONAKTIF');
+    let home0 = '';
+    const drawHome = () => {
+      const tid = f.teacherId.value, own = classes.find(c => tid && c.homeroomTeacherId === tid);
+      home0 = own ? own.id : '';
+      f.homeroom.disabled = !tid;
+      f.homeroom.innerHTML = '<option value="">— bukan wali kelas —</option>' + classes.map(c => '<option value="' + esc(c.id) + '"' + (c.id === home0 ? ' selected' : '') + '>' + esc(c.label) + (c.homeroomTeacherId && c.homeroomTeacherId !== tid ? ' (sekarang: ' + esc(L.name('teachers', c.homeroomTeacherId)) + ')' : '') + '</option>').join('');
+    };
+    f.teacherId.onchange = drawHome; drawHome();
     m.querySelector('[data-c]').onclick = () => m.close();
     const showTemp = (name, pw) => UI.modal({ title: 'Kata sandi sementara', size: 'narrow', sticky: true,
       body: '<p class="small" style="margin-top:0">Berikan kepada <b>' + esc(name) + '</b> secara langsung/pribadi. Kata sandi ini hanya ditampilkan sekali dan wajib diganti saat login pertama.</p><div class="card card-pad" style="font-size:22px;font-weight:800;letter-spacing:1px;text-align:center;user-select:all">' + esc(pw) + '</div>', footer: false });
@@ -2989,13 +3000,17 @@ const Users = {
       if (!await UI.confirm('Reset kata sandi', 'Buat kata sandi sementara baru untuk ' + u.fullName + '? Sesi aktif pengguna akan diakhiri.', 'Reset')) return;
       try { const r = await rpc('user.resetPassword', { id: u.id }); m.close(); showTemp(u.fullName, r.tempPassword); } catch (e) { UI.err(e); }
     };
-    m.querySelector('[data-s]').onclick = e => {
+    m.querySelector('[data-s]').onclick = async e => {
+      const btn = e.currentTarget;
       if (!f.reportValidity()) return;
+      const cls = f.homeroom.value !== home0 && classes.find(c => c.id === f.homeroom.value);
+      if (cls && cls.homeroomTeacherId && !await UI.confirm('Ganti wali kelas', 'Wali kelas ' + cls.label + ' saat ini ' + L.name('teachers', cls.homeroomTeacherId) + '. Ganti menjadi ' + f.fullName.value + '?', 'Ganti')) return;
       const data = { id: u.id, fullName: f.fullName.value, username: f.username.value.toLowerCase(), email: f.email.value, phone: f.phone.value, roleCode: f.roleCode.value, field: f.field.value, departmentId: f.departmentId.value, teacherId: f.teacherId.value, employeeId: f.employeeId.value, status: f.status.value };
-      UI.busy(e.currentTarget, async () => {
+      if (f.homeroom.value !== home0) data.homeroomClassId = f.homeroom.value;
+      UI.busy(btn, async () => {
         try {
           const r = await rpc('user.save', { data });
-          m.close(); UI.toast('Pengguna tersimpan.', 'ok'); L.refresh(['users']).catch(() => {}); App.route(true);
+          m.close(); UI.toast('Pengguna tersimpan.', 'ok'); await L.refresh(['users', 'classes']).catch(() => {}); App.route(true);
           if (r.tempPassword) showTemp(data.fullName, r.tempPassword);
         } catch (err) { UI.err(err); }
       });
