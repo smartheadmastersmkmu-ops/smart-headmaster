@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.13.0-202612070545">
+  <meta name="sh-build" content="3.14.0-202612070602">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.13.0'; </script>
+  <script>window.APP_VERSION = '3.14.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -734,9 +734,19 @@ function readImage(file, maxSide) {
 }
 function readFileDataUrl(file, maxBytes) {
   return new Promise((resolve, reject) => {
-    if (file.size > (maxBytes || 5 * 1024 * 1024)) return reject({ message: 'Ukuran berkas maksimal 5 MB.' });
+    if (file.size > (maxBytes || 5 * 1024 * 1024)) return reject({ message: 'Ukuran berkas maksimal ' + Math.round((maxBytes || 5 * 1024 * 1024) / 1048576) + ' MB.' });
     const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = () => reject({ message: 'Berkas gagal dibaca.' }); fr.readAsDataURL(file);
   });
+}
+
+/** Unggah satu berkas ke Drive sekolah (privat). Tipe Word/Excel/PPT ditentukan dari ekstensi karena sebagian HP tidak mengisinya. */
+const OFFICE_MIME = { doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf' };
+async function uploadFile(file, refSheet, maxMb) {
+  let dataUrl = /^image[/]/.test(file.type) ? await readImage(file, 1600) : await readFileDataUrl(file, maxMb * 1048576);
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (OFFICE_MIME[ext] && !/^data:image[/]/.test(dataUrl)) dataUrl = 'data:' + OFFICE_MIME[ext] + ';base64,' + dataUrl.split(',')[1];
+  return rpc('file.upload', { dataUrl, name: file.name.replace(/\.[^.]+$/, ''), refSheet: refSheet || '' });
 }
 
 /* ---------- Grafik ---------- */
@@ -1261,14 +1271,7 @@ const Entity = {
         const file = inp.files[0]; if (!file) return;
         fname.textContent = 'Mengunggah…';
         try {
-          const maxMb = fdef.office ? 10 : 5;
-          if (!/^image[/]/.test(file.type) && file.size > maxMb * 1048576) throw new Error('Ukuran berkas melebihi ' + maxMb + ' MB.');
-          let dataUrl = /^image[/]/.test(file.type) ? await readImage(file, 1600) : await readFileDataUrl(file);
-          const OFFICE = { doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel',
-            xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf' };
-          const ext = (file.name.split('.').pop() || '').toLowerCase();
-          if (OFFICE[ext] && !/^data:image[/]/.test(dataUrl)) dataUrl = 'data:' + OFFICE[ext] + ';base64,' + dataUrl.split(',')[1];
-          const r = await rpc('file.upload', { dataUrl, name: file.name.replace(/\.[^.]+$/, ''), refSheet: fdef.refSheet || '' });
+          const r = await uploadFile(file, fdef.refSheet, fdef.office ? 10 : 5);
           hid.value = r.fileId; fname.textContent = 'Terunggah: ' + file.name;
         } catch (err) { fname.textContent = 'Gagal mengunggah'; UI.err(err); }
       };
@@ -3387,9 +3390,79 @@ const Curriculum = {
         ${d.rows.map(r => '<tr><td><b>' + esc(r.name) + '</b></td>' + r.cells.map(c => '<td style="text-align:center"><span class="badge ' + cls(c) + '">' + esc(c === 'BELUM' ? 'Belum' : lbl(c)) + '</span></td>').join('') + '<td class="num"><b>' + pctTxt(r.pct) + '</b></td></tr>').join('')}
       </tbody></table></div></div>
       <h3 class="mb" style="font-size:15px">Dokumen diunggah</h3><div id="cu-docs"></div>`;
-    Entity.table($('#cu-docs'), 'teacherDocs', { defaults: App.scope('curriculum') === 'ALL' ? {} : { teacherId: App.state.user.teacherId },
+    const docMeta = Entity.meta('teacherDocs');
+    Entity.table($('#cu-docs'), 'teacherDocs', { noImport: true, extraButtons: docMeta && docMeta.canCreate ? '<button class="btn" id="cu-up">' + icon('upload') + 'Unggah PDF / Word</button>' : '', defaults: App.scope('curriculum') === 'ALL' ? {} : { teacherId: App.state.user.teacherId },
       onRow: (row, reload) => canVerify ? Curriculum.verify(row, () => { reload(); Curriculum.admin(); }) : Entity.form('teacherDocs', row, { onSaved: () => Curriculum.admin() }),
       onChange: () => Curriculum.admin() });
+    if ($('#cu-up')) $('#cu-up').onclick = () => Curriculum.uploadMany();
+  },
+  /** Tebak jenis dokumen dari nama berkas; kosong bila tidak yakin (guru memilih sendiri). */
+  guessType(name, types) {
+    const n = ' ' + name.toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/g, ' ') + ' ';
+    const hit = types.find(t => n.includes(' ' + t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '));
+    if (hit) return hit;
+    const rules = [[/ (kaldik|kalender) /, 'Kalender Akademik'], [/ efektif /, 'Perhitungan Hari Efektif'], [/ (kktp|kkm) /, 'KKTP'], [/ (prota|tahunan) /, 'Program Tahunan'], [/ (promes|prosem|semester) /, 'Program Semester'],
+      [/ (modul|rpp|ma) /, 'Modul Ajar'], [/ (cp|atp|capaian|alur) /, 'CP & ATP'], [/ (asesmen|instrumen|soal|kisi) /, 'Instrumen Asesmen'], [/ (jurnal|nilai) /, 'Jurnal & Daftar Nilai']];
+    const r = rules.find(x => types.indexOf(x[1]) >= 0 && x[0].test(n));
+    return r ? r[1] : '';
+  },
+  /** Unggah satu atau banyak berkas administrasi sekaligus; tiap berkas menjadi satu dokumen. */
+  uploadMany() {
+    const types = Entity.meta('teacherDocs').fields.find(f => f.k === 'docType').o, all = App.scope('curriculum') === 'ALL', MAX = 15;
+    let items = [], busy = false, saved = 0;
+    const m = UI.modal({ title: 'Unggah dokumen administrasi', size: 'wide', sticky: true, onClose: () => { if (saved) Curriculum.admin(); },
+      body: `<div class="small muted mb">Pilih satu atau beberapa berkas PDF, Word, Excel, PowerPoint, atau foto (maks. 10 MB per berkas, ${MAX} berkas sekali unggah). Jenis dokumen ditebak dari nama berkas; periksa sebelum menyimpan.</div>
+        <div class="row wrap mb" style="gap:8px">${all ? '<select class="input" data-t style="max-width:260px" aria-label="Guru">' + L.options('teachers', App.state.user.teacherId || '', { blank: '— pilih guru —' }) + '</select>' : ''}
+          <select class="input" data-s style="max-width:260px" aria-label="Mata pelajaran">${L.options('subjects', '', { blank: 'Mata pelajaran (boleh kosong)' })}</select>
+          <select class="input" data-g style="max-width:180px" aria-label="Kelas"><option value="">Kelas (boleh kosong)</option><option>10</option><option>11</option><option>12</option></select></div>
+        <label class="btn">${icon('upload', 'sm')}Pilih berkas<input type="file" hidden multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/jpeg,image/png" data-in></label>
+        <div class="stack mt" data-list></div>`,
+      footer: '<button class="btn" data-c>Tutup</button><button class="btn primary" data-ok data-busy="Mengunggah…">' + icon('check', 'sm') + 'Simpan</button>' });
+    const list = m.querySelector('[data-list]'), inp = m.querySelector('[data-in]'), ok = m.querySelector('[data-ok]');
+    const draw = () => {
+      ok.disabled = !items.length;
+      list.innerHTML = items.map((x, i) => '<div class="row wrap" style="gap:8px;align-items:center"><div class="small" style="flex:1 1 200px;min-width:0;overflow-wrap:anywhere"><b>' + esc(x.file.name) + '</b><div class="tiny ' + (x.err ? '' : 'muted') + '">' + (x.err ? '<span class="badge red">' + esc(x.err) + '</span>' : x.state ? esc(x.state) : (x.file.size / 1048576).toFixed(1) + ' MB') + '</div></div>'
+        + '<select class="input" style="flex:0 1 220px" data-ty="' + i + '" aria-label="Jenis dokumen"' + (busy ? ' disabled' : '') + '><option value="">— jenis dokumen —</option>' + types.map(t => '<option' + (t === x.type ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>'
+        + '<button class="icon-btn" type="button" data-rm="' + i + '" aria-label="Batalkan berkas ini"' + (busy ? ' disabled' : '') + '>' + icon('x') + '</button></div>').join('');
+      $$('[data-ty]', list).forEach(s => s.onchange = () => { items[+s.dataset.ty].type = s.value; });
+      $$('[data-rm]', list).forEach(b => b.onclick = () => { items.splice(+b.dataset.rm, 1); draw(); });
+    };
+    inp.onchange = () => {
+      const bad = [];
+      [...inp.files].forEach(f => {
+        const ext = (f.name.split('.').pop() || '').toLowerCase(), img = /^image[/](jpeg|png)$/.test(f.type);
+        if (!OFFICE_MIME[ext] && !img) bad.push(f.name + ' (format tidak didukung)');
+        else if (!img && f.size > 10 * 1048576) bad.push(f.name + ' (lebih dari 10 MB)');
+        else if (items.length >= MAX) bad.push(f.name + ' (melebihi ' + MAX + ' berkas)');
+        else items.push({ file: f, type: Curriculum.guessType(f.name, types) });
+      });
+      inp.value = ''; draw();
+      if (bad.length) UI.toast('Tidak dimasukkan: ' + bad.join(', '), 'err');
+    };
+    m.querySelector('[data-c]').onclick = () => m.close();
+    ok.onclick = e => {
+      if (busy || !items.length) return;
+      const teacherId = all ? m.querySelector('[data-t]').value : App.state.user.teacherId;
+      if (!teacherId) { UI.toast(all ? 'Pilih guru dulu.' : 'Akun ini belum terhubung ke data guru. Hubungi admin.', 'err'); return; }
+      if (items.some(x => !x.type)) { UI.toast('Pilih jenis dokumen untuk setiap berkas.', 'err'); return; }
+      const subjectId = m.querySelector('[data-s]').value, grade = m.querySelector('[data-g]').value;
+      busy = true; inp.disabled = true;
+      UI.busy(e.currentTarget, async () => {
+        const done = [];
+        for (const x of items) {
+          x.err = ''; x.state = 'Mengunggah…'; draw();
+          try {
+            if (!x.fileId) x.fileId = (await uploadFile(x.file, 'TEACHER_DOCUMENTS', 10)).fileId;
+            await rpc('entity.save', { entity: 'teacherDocs', data: { teacherId, docType: x.type, subjectId, grade, title: x.file.name.replace(/\.[^.]+$/, ''), fileId: x.fileId } });
+            x.state = 'Tersimpan'; done.push(x); saved++;
+          } catch (err) { x.state = ''; x.err = (err && err.message) || 'Gagal diunggah'; }
+        }
+        items = items.filter(x => done.indexOf(x) < 0); busy = false; inp.disabled = false;
+        if (done.length) UI.toast(done.length + ' dokumen tersimpan.' + (items.length ? ' ' + items.length + ' gagal, coba simpan lagi.' : ''), items.length ? 'err' : 'ok');
+        if (!items.length) m.close(); else draw();
+      }).then(() => { ok.disabled = !items.length; });
+    };
+    draw();
   },
   verify(doc, after) {
     const m = UI.modal({ title: 'Verifikasi: ' + doc.docType, size: 'narrow', body: `<div class="stack small"><div><b>${esc(L.name('teachers', doc.teacherId))}</b> · ${esc(L.name('subjects', doc.subjectId))} ${doc.grade ? '· kelas ' + esc(doc.grade) : ''}</div>
