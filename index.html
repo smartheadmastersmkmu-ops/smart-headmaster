@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.16.1-202612071223">
+  <meta name="sh-build" content="3.17.0-202612071246">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -450,7 +450,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.16.1'; </script>
+  <script>window.APP_VERSION = '3.17.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -817,6 +817,7 @@ const App = {
     const token = sess('token');
     const toFront = () => { window.INITIAL_ROUTE = ''; typeof Portal !== 'undefined' ? Portal.front($('#root')) : this.renderLogin(); };
     if (window.INITIAL_ROUTE === 'ujian' && typeof Cbt !== 'undefined') Cbt.front($('#root'), { back: toFront });
+    else if (window.INITIAL_ROUTE === 'tugas-siswa' && typeof TugasSiswa !== 'undefined') TugasSiswa.front($('#root'), { back: toFront });
     else if (token) { this.state.token = token; this.boot().catch(() => this.renderLogin()); }
     // Orang tua yang pernah masuk Portal Wali di perangkat ini langsung dibawa ke Portal Wali.
     else if (typeof Wali !== 'undefined' && Wali.token() && !window.INITIAL_ROUTE) Wali.front($('#root'), { back: () => typeof Portal !== 'undefined' ? Portal.front($('#root')) : this.renderLogin() });
@@ -865,6 +866,7 @@ const App = {
             ${typeof Portal !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-portal">' + icon('arrowLeft') + 'Portal informasi sekolah</button>' : ''}
             ${typeof Wali !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-wali">' + icon('users') + 'Orang tua/wali? Masuk Portal Wali</button>' : ''}
             ${typeof Cbt !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-cbt">' + icon('student') + 'Siswa? Masuk Ujian CBT</button>' : ''}
+            ${typeof TugasSiswa !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-tugas">' + icon('book') + 'Siswa? Kerjakan tugas</button>' : ''}
             ${demoLoginPanel()}
           </form>
         </section>
@@ -875,6 +877,7 @@ const App = {
     });
     if ($('#lg-portal')) $('#lg-portal').onclick = () => Portal.front($('#root'), { fromLogin: true });
     if ($('#lg-cbt')) $('#lg-cbt').onclick = () => Cbt.front($('#root'), { back: () => this.renderLogin() });
+    if ($('#lg-tugas')) $('#lg-tugas').onclick = () => TugasSiswa.front($('#root'), { back: () => this.renderLogin() });
     if ($('#lg-wali')) $('#lg-wali').onclick = () => Wali.front($('#root'), { back: () => this.renderLogin() });
     $('#login-form').onsubmit = e => {
       e.preventDefault();
@@ -5650,6 +5653,7 @@ const Portal = {
     root.querySelectorAll('.pt-bro img').forEach(i => i.onerror = () => i.closest('.pt-bro').remove()); /* tombol Lihat Brosur tetap ada */
     const po = Portal.opts;
     root.querySelectorAll('[data-cbt]').forEach(b => b.onclick = () => Cbt.front(root, { back: () => Portal.front(root, po) }));
+    root.querySelectorAll('[data-tugas]').forEach(b => b.onclick = () => { scrollTo(0, 0); TugasSiswa.front(root, { back: () => Portal.front(root, po) }); });
     root.querySelectorAll('[data-wali]').forEach(b => b.onclick = () => Wali.front(root, { back: () => Portal.front(root, po) }));
     root.querySelectorAll('a[href^="#pt-"]').forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.getAttribute('href').substr(1)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   },
@@ -5717,7 +5721,7 @@ const Portal = {
             <h1>Kabar sekolah, <span>langsung</span> dari sumbernya.</h1>
             <div class="pm-bar"></div>
             <p>Pengumuman, agenda kegiatan, dan informasi pendaftaran siswa baru ${esc(s.name)}, diperbarui oleh pihak sekolah.</p>
-            <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Info PPDB ' + esc(pp.year || '') + '</a>' : newsOn ? '<a class="pt-btn em" href="#pt-news">Lihat Pengumuman</a>' : ''}${majorsOn ? '<a class="pt-btn ghost" href="#pt-majors">Program Keahlian</a>' : ''}${wali ? '<button type="button" class="pt-btn ghost" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn ghost" data-cbt>Ujian CBT (siswa)</button>' : ''}</div>
+            <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Info PPDB ' + esc(pp.year || '') + '</a>' : newsOn ? '<a class="pt-btn em" href="#pt-news">Lihat Pengumuman</a>' : ''}${majorsOn ? '<a class="pt-btn ghost" href="#pt-majors">Program Keahlian</a>' : ''}${wali ? '<button type="button" class="pt-btn ghost" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn ghost" data-cbt>Ujian CBT (siswa)</button>' : ''}${d.tugas && typeof TugasSiswa !== 'undefined' ? '<button type="button" class="pt-btn ghost" data-tugas>Tugas Siswa</button>' : ''}</div>
           </div>
           <figure class="pm-media" style="margin:0">${hero ? '<img src="' + esc(hero.imageUrl) + '" alt="' + esc(hero.title || ('Foto ' + s.name)) + '" referrerpolicy="no-referrer">' + (hero.title ? '<figcaption>' + esc(hero.title) + '</figcaption>' : '')
             : '<div class="pm-motto"><div class="pt-logo">' + Portal.logo + '</div><b>' + esc(s.name) + '</b><span>' + esc(s.tagline || s.address || 'Portal informasi resmi sekolah') + '</span></div>'}</figure>
@@ -6005,6 +6009,7 @@ Portal.segar = {
     if (d.gallery.length && Portal.has('gallery')) link('pt-gallery', 'camera', 'Galeri');
     if (x.wali) strip.push('<button type="button" data-wali><i>' + icon('users') + '</i>Portal Wali</button>');
     if (d.cbt && typeof Cbt !== 'undefined') strip.push('<button type="button" data-cbt><i>' + icon('clipboard') + '</i>Ujian CBT</button>');
+    if (d.tugas && typeof TugasSiswa !== 'undefined') strip.push('<button type="button" data-tugas><i>' + icon('book') + '</i>Tugas Siswa</button>');
     link('pt-contact', 'pin', 'Kontak');
     return `<section class="ps-hero"><div class="ps-scene">${hero && !d.heroImage ? '<img src="' + esc(hero.imageUrl) + '" alt="" referrerpolicy="no-referrer">' : this.scene}</div>
       <div class="pt-wrap ps-hero-in"><div>
@@ -7412,6 +7417,102 @@ const Cbt = {
   }
 };
 </script>
+<style>
+.ts-h{font-size:16px;font-weight:800;margin:22px 0 0}
+.ts-tag{display:inline-block;border-radius:999px;padding:2px 11px;font-size:13px;font-weight:800;background:#fef3c7;color:#7a5b0e;white-space:nowrap}
+.ts-tag.ok{background:#dcfce7;color:#166534}.ts-tag.abs{background:#e0f2fe;color:#075985}
+.ts-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ts-body{white-space:pre-line;overflow-wrap:anywhere;margin:10px 0 0}
+.ts-card summary{cursor:pointer;font-weight:800;color:#047857;margin-top:12px;min-height:32px}
+</style>
+<script>
+/* TUGAS SISWA — siswa membaca dan mengirim tugas dengan NIS + PIN kartu (sama dengan Ujian CBT). Server: tsHome_ di 52_Layanan.gs. */
+const TugasSiswa = {
+  opts: {}, d: null,
+  root() { return TugasSiswa.opts.root || $('#root'); },
+  key(id, f) { return 'ts_' + TugasSiswa.d.student.nis + '_' + id + '_' + f; },
+  draft(id, f, saved) { const v = sess(TugasSiswa.key(id, f)); return v === null || v === undefined ? saved : v; },
+  drop(h) { ['answer', 'linkUrl'].forEach(f => sess(TugasSiswa.key(h.id, f), null)); },
+  back() {
+    const b = TugasSiswa.root().querySelector('[data-back]'); if (b) b.onclick = () => TugasSiswa.opts.back();
+  },
+  backBtn() { return TugasSiswa.opts.back ? '<button type="button" class="cb-btn full" data-back style="margin-top:10px">' + icon('arrowLeft') + 'Kembali ke depan</button>' : ''; },
+  front(root, opts) {
+    TugasSiswa.opts = Object.assign({ root: root }, opts || {});
+    if (window.Charts) Charts.destroyAll();
+    if (!Cbt.tok()) return TugasSiswa.login();
+    root.innerHTML = '<div class="cb"><div class="cb-wrap">' + UI.skeleton(4) + '</div></div>';
+    return TugasSiswa.load();
+  },
+  login(msg) {
+    TugasSiswa.root().innerHTML = '<div class="cb"><div class="cb-login"><h1>Tugas Siswa</h1><p class="cb-note">Masuk dengan NIS dan PIN di kartu siswamu.</p>' +
+      (msg ? '<div class="cb-msg" role="alert">' + esc(msg) + '</div>' : '') +
+      '<form class="cb-card" id="ts-form" autocomplete="off"><div class="cb-f" style="margin-top:0"><label for="ts-nis">NIS</label><input class="cb-in" id="ts-nis" autocapitalize="none" autocomplete="off" required></div>' +
+      '<div class="cb-f"><label for="ts-pin">PIN (6 angka)</label><input class="cb-in cb-code" id="ts-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></div>' +
+      '<button class="cb-btn em full" type="submit" style="margin-top:16px">Masuk</button><p class="cb-note" style="margin-top:12px">PIN sama dengan Ujian CBT. Belum punya atau lupa? Minta ke wali kelas.</p></form>' + TugasSiswa.backBtn() + '</div></div>';
+    TugasSiswa.back();
+    const f = $('#ts-form');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const nis = $('#ts-nis').value.trim(), b = f.querySelector('button'); b.disabled = true; b.textContent = 'Memeriksa…';
+      try { const d = await Cbt.call('tugasLogin', { nis: nis, pin: $('#ts-pin').value }); Cbt.tok(d.token); TugasSiswa.d = d; TugasSiswa.render(); }
+      catch (err) { if (!f.isConnected) return; TugasSiswa.login(err.message); $('#ts-nis').value = nis; $('#ts-pin').focus(); }
+    };
+  },
+  async load() {
+    const root = TugasSiswa.root();
+    try { TugasSiswa.d = await Cbt.call('tugas', { token: Cbt.tok() }); TugasSiswa.render(); }
+    catch (err) {
+      if (err.code === 'AUTH') { Cbt.tok(''); return TugasSiswa.login(err.message); }
+      root.innerHTML = '<div class="cb"><div class="cb-login"><h1>Gagal memuat</h1><div class="cb-msg" role="alert">' + esc(err.message) + '</div><button class="cb-btn em full" id="ts-retry" style="margin-top:12px">Coba lagi</button>' + TugasSiswa.backBtn() + '</div></div>';
+      $('#ts-retry').onclick = () => TugasSiswa.load(); TugasSiswa.back();
+    }
+  },
+  text(t) { return esc(t).replace(/https:[^\s<]+/gi, u => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'); },
+  link(u, t) { return /^https:/i.test(u) ? '<p style="margin:8px 0 0"><a href="' + esc(u) + '" target="_blank" rel="noopener">' + t + '</a></p>' : ''; },
+  card(h) {
+    const T = TugasSiswa, graded = h.score !== '' && h.score !== null, dirty = h.open && (T.draft(h.id, 'answer', h.answer) !== h.answer || T.draft(h.id, 'linkUrl', h.linkUrl) !== h.linkUrl);
+    return '<div class="cb-card ts-card"><div class="ts-top"><div><b style="font-size:17px">' + esc(h.title) + '</b><p class="cb-note">' + esc(h.subject) + ' · ' + (h.dueDate === T.d.today ? '<b>kumpulkan hari ini</b>' : 'paling lambat ' + fDate(h.dueDate)) + '</p></div>' +
+      '<span class="ts-tag' + (graded || h.submittedAt ? ' ok' : '') + '">' + (graded ? 'Nilai ' + esc(h.score) + ' dari ' + esc(h.maxScore) : h.submittedAt ? 'Terkirim' : 'Belum') + '</span></div>' +
+      (h.absentTime ? '<span class="ts-tag abs" style="margin-top:6px">Guru berhalangan · jam ' + esc(h.absentTime) + '</span>' : '') +
+      '<div class="ts-body">' + T.text(h.body) + '</div>' + (h.feedback ? '<p class="cb-note" style="margin-top:8px"><b>Catatan guru:</b> ' + esc(h.feedback) + '</p>' : '') +
+      (h.open ? '<details' + (h.submittedAt && !dirty ? '' : ' open') + '><summary>' + (h.submittedAt ? 'Ubah jawaban' : 'Tulis jawaban') + '</summary><form data-h="' + esc(h.id) + '">' +
+        '<div class="cb-f" style="margin-top:6px"><label for="ta-' + esc(h.id) + '">Jawaban</label><textarea class="cb-in" id="ta-' + esc(h.id) + '" name="answer" maxlength="4000">' + esc(T.draft(h.id, 'answer', h.answer)) + '</textarea></div>' +
+        '<div class="cb-f"><label for="tl-' + esc(h.id) + '">Tautan berkas, mis. Google Drive (boleh kosong)</label><input class="cb-in" type="url" id="tl-' + esc(h.id) + '" name="linkUrl" maxlength="500" value="' + esc(T.draft(h.id, 'linkUrl', h.linkUrl)) + '"></div>' +
+        '<button class="cb-btn em full" type="submit" style="margin-top:14px">' + (h.submittedAt ? 'Kirim perubahan' : 'Kirim jawaban') + '</button></form></details>'
+        : (h.answer ? '<div class="ts-body cb-note"><b>Jawabanmu:</b> ' + esc(h.answer) + '</div>' : '') + T.link(h.linkUrl, 'Buka berkasmu')) + '</div>';
+  },
+  render() {
+    const T = TugasSiswa, d = T.d, todo = d.homework.filter(h => h.open && !h.submittedAt).sort((a, b) => a.dueDate.localeCompare(b.dueDate)), done = d.homework.filter(h => !(h.open && !h.submittedAt));
+    T.root().innerHTML = '<div class="cb"><div class="cb-top"><div style="justify-content:space-between"><b>Tugas Siswa</b><button class="cb-btn" id="ts-out" style="min-height:38px;padding:0 14px;font-size:14px">Keluar</button></div></div><div class="cb-wrap"><h1>' + esc(d.student.name) + '</h1><p class="cb-note">Kelas ' + esc(d.student.className || '-') + ' · NIS ' + esc(d.student.nis) + '</p>' +
+      (d.class.length ? '<h2 class="ts-h">Dikerjakan di kelas hari ini</h2>' + d.class.map(x => '<div class="cb-card"><b style="font-size:17px">' + esc(x.subject) + '</b><p class="cb-note">Jam ' + esc(x.time) + ' · ' + esc(x.teacher) + '</p><div class="ts-body">' + T.text(x.task) + '</div>' + T.link(x.linkUrl, 'Buka berkas tugas') + '<p class="cb-note" style="margin-top:10px">Kerjakan di buku, lalu kumpulkan kepada guru pengganti atau ketua kelas.</p></div>').join('') : '') +
+      (todo.length ? '<h2 class="ts-h">Belum dikirim</h2>' + todo.map(T.card).join('') : '') +
+      (!d.class.length && !todo.length ? '<div class="cb-card"><b>Tidak ada tugas yang harus dikerjakan.</b><p class="cb-note">Tekan Muat ulang bila gurumu baru memberi tugas.</p></div>' : '') +
+      (done.length ? '<h2 class="ts-h">Sudah dikirim</h2>' + done.map(T.card).join('') : '') +
+      '<button class="cb-btn full" id="ts-re" style="margin-top:18px">' + icon('refresh') + 'Muat ulang</button>' + T.backBtn() + '</div></div>';
+    $('#ts-out').onclick = () => { d.homework.forEach(T.drop); Cbt.tok(''); T.login(); };
+    $('#ts-re').onclick = e => { e.currentTarget.disabled = true; T.load(); };
+    T.back();
+    $$('form[data-h]', T.root()).forEach(f => {
+      const id = f.dataset.h;
+      f.oninput = e => { if (e.target.name) sess(T.key(id, e.target.name), e.target.value); };
+      f.onsubmit = async e => {
+        e.preventDefault();
+        const b = f.querySelector('button'), t = b.textContent, a = f.answer.value.trim(), u = f.linkUrl.value.trim();
+        if (!a && !u) return UI.toast('Tulis jawabanmu dulu.', 'warn');
+        b.disabled = true; b.textContent = 'Mengirim…';
+        try {
+          const r = await Cbt.call('tugasKirim', { token: Cbt.tok(), homeworkId: id, answer: a, linkUrl: u });
+          T.drop({ id: id }); T.d = r; UI.toast('Jawaban terkirim.', 'ok'); if (f.isConnected) T.render();
+        } catch (err) {
+          if (err.code === 'AUTH') { Cbt.tok(''); return T.login(err.message + ' Jawabanmu masih tersimpan di sini.'); }
+          b.disabled = false; b.textContent = t; UI.err(err);
+        }
+      };
+    });
+  }
+};
+</script>
 
   <script>
 /* ===================== Ujian CBT — layar guru & pengawas (49_Cbt.gs) ===================== */
@@ -7616,7 +7717,7 @@ const CbtAdmin = {
   /* ---------- Kartu PIN ---------- */
   async cards() {
     const l = await CbtAdmin.run(() => rpc('cbt.cardInfo')); if (!l) return;
-    const m = UI.modal({ title: 'Kartu PIN ujian siswa', body: '<p class="small muted" style="margin-top:0">Satu PIN dipakai untuk semua ujian. PIN hanya tampil saat kartu dibuat, jadi langsung cetak atau simpan sebagai PDF.</p>' +
+    const m = UI.modal({ title: 'Kartu PIN ujian siswa', body: '<p class="small muted" style="margin-top:0">Satu PIN dipakai untuk semua ujian dan Tugas Siswa. PIN hanya tampil saat kartu dibuat, jadi langsung cetak atau simpan sebagai PDF.</p>' +
       l.map(c => '<div class="row wrap between" style="border-top:1px solid var(--border);padding:10px 0"><div><b>' + esc(c.name) + '</b><div class="tiny muted">' + c.ready + ' dari ' + c.total + ' siswa punya PIN' + (c.noNis ? ' · <span style="color:var(--red)">' + c.noNis + ' siswa tanpa NIS</span>' : '') + '</div></div><div class="row" style="gap:6px">' +
         (c.ready + c.noNis < c.total ? '<button class="btn sm primary" data-cd="' + esc(c.id) + '">Cetak yang belum</button>' : '') + (c.ready ? '<button class="btn sm" data-cd="' + esc(c.id) + '" data-all="1">Ganti semua PIN</button>' : '') + '</div></div>').join(''), footer: false });
     $$('[data-cd]', m).forEach(b => b.onclick = async () => {
@@ -7631,7 +7732,7 @@ const CbtAdmin = {
   },
   print(d) {
     const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kartu Ujian ' + esc(d.className) + '</title><style>body{font-family:Arial,sans-serif;margin:10mm;color:#111}.g{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.k{border:1.5px dashed #555;border-radius:6px;padding:10px 12px;break-inside:avoid;font-size:12px}h3{margin:2px 0 8px;font-size:14px}.p{font-size:17px;margin:6px 0}.p b{letter-spacing:.12em}.u{font-size:10.5px;word-break:break-all}</style></head><body><div class="g">' +
-      d.cards.map(c => '<div class="k">' + esc(d.school) + '<h3>Kartu Ujian CBT — ' + esc(d.className) + '</h3><div><b>' + esc(c.name) + '</b></div><div class="p">NIS: <b>' + esc(c.nis) + '</b></div><div class="p">PIN: <b>' + esc(c.pin) + '</b></div><div class="u">Buka: ' + esc(d.url || 'portal sekolah, tombol Ujian CBT') + '<br>Jangan berikan PIN kepada siapa pun.</div></div>').join('') + '</div></body></html>';
+      d.cards.map(c => '<div class="k">' + esc(d.school) + '<h3>Kartu Ujian & Tugas — ' + esc(d.className) + '</h3><div><b>' + esc(c.name) + '</b></div><div class="p">NIS: <b>' + esc(c.nis) + '</b></div><div class="p">PIN: <b>' + esc(c.pin) + '</b></div><div class="u">Buka: ' + esc(d.url || 'portal sekolah, tombol Ujian CBT') + '<br>Jangan berikan PIN kepada siapa pun.</div></div>').join('') + '</div></body></html>';
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.appendChild(f);
@@ -7831,7 +7932,7 @@ const Lay = {
       '<div class="field"><label for="ab-r">Alasan</label><input class="input" id="ab-r" maxlength="300" value="' + esc(a.reason || '') + '" placeholder="mis. sakit"></div>' +
       '<div class="field"><label for="ab-t">Tugas untuk kelas</label><textarea class="input" id="ab-t" rows="5" maxlength="4000">' + esc(a.task || '') + '</textarea></div>' +
       '<div class="field"><label for="ab-u">Tautan berkas (boleh kosong)</label><input class="input" id="ab-u" type="url" maxlength="500" value="' + esc(a.linkUrl || '') + '"></div>' +
-      (a.homework ? '<div class="small faint">Tugas ini juga ada di Tugas / PR.</div>' : '<label class="switch"><input type="checkbox" id="ab-h">Kumpulkan juga lewat Tugas / PR (hari itu)</label>') +
+      (a.homework ? '<div class="small faint">Siswa mengirim jawaban lewat Tugas Siswa di portal. Nilai di menu Tugas / PR.</div>' : '<label class="switch"><input type="checkbox" id="ab-h">Siswa mengirim jawaban lewat Tugas Siswa di portal (hari itu)</label>') +
       '<div class="small faint">Kehadiran Anda tidak berubah. Izin atau sakit tetap diajukan lewat Absensi Saya.</div></div>',
       footer: (s.absence ? '<button class="btn ghost" data-x>Tidak jadi berhalangan</button>' : '') + '<button class="btn primary" data-s>Kirim</button>' });
     const b = m.querySelector('[data-s]'), x = m.querySelector('[data-x]'), h = m.querySelector('#ab-h');
