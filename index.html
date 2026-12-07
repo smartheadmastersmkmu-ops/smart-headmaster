@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.12.0-202612070526">
+  <meta name="sh-build" content="3.13.0-202612070545">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -425,7 +425,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.12.0'; </script>
+  <script>window.APP_VERSION = '3.13.0'; </script>
   <script>
 /* =====================================================================
    SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
@@ -5306,10 +5306,17 @@ App.register('soal/paket/:id', 'Paket Soal', (v, id) => { SoalB.sub = SoalB.last
 .pt-x-b h3{font-size:17px;margin:18px 0 6px;font-weight:800}
 .pt-x-b p,.pt-x-b li{font-size:15.5px;line-height:1.7;color:#4a5a70;margin:0 0 10px;overflow-wrap:anywhere}
 .pt-x-b ul,.pt-x-b ol{margin:0 0 10px;padding-left:24px}.pt-x-b ul{list-style:disc}.pt-x-b ol{list-style:decimal}.pt-x-b li{margin-bottom:6px}
-.pm .pt-xs{padding-top:56px}.pm .pt-xs:not(.end){padding-bottom:56px}.pm .pt-xs.end{padding-top:0;padding-bottom:72px}
+.pm .pt-xs{padding-top:56px;padding-bottom:56px}
 .pm .pt-x-b h2{color:#065f46}.pm .pt-x-b h2::after{content:"";display:block;width:48px;height:4px;border-radius:4px;background:#d4a12a;margin-top:10px}
 .pm .pt-x-b h3{color:#065f46}
 @media (max-width:640px){.pt-x-b{padding:22px}.pt-x:nth-child(even) .pt-x-img{order:0}}
+/* ---- Pengelola: daftar blok yang bisa digeser ---- */
+.pa-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;background:var(--surface);scroll-margin:80px 0}
+.pa-row:first-child{border-radius:16px 16px 0 0}.pa-row:last-child{border-radius:0 0 16px 16px}
+.pa-row+.pa-row{border-top:1px solid var(--border)}
+.pa-row.drag{position:relative;z-index:2;border-radius:12px;box-shadow:0 8px 26px rgba(0,0,0,.22);outline:2px solid #10b981;user-select:none}
+.pa-grip{width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:inherit;font-size:22px;cursor:grab;touch-action:none;flex:none}
+.pa-grip:hover{background:var(--surface-2)}.pa-row.drag .pa-grip{cursor:grabbing}
 /* ---- Tema MODERN (emerald + emas), dipilih lewat setting PORTAL_THEME ---- */
 .pm{background:#f4f6f8}
 .pm [id^="pt-"]{scroll-margin-top:84px}
@@ -5487,12 +5494,23 @@ const Portal = {
     close();
     return out;
   },
-  sectionsHtml(pos, cls) {
-    const xs = (Portal.data.sections || []).filter(x => x.position === pos);
-    return xs.length ? '<div class="pt-xs' + (cls || '') + '">' + xs.map(x => '<section class="pt-x" id="pt-x-' + esc(x.id) + '" aria-label="' + esc(x.title) + '">' +
-      (x.image ? '<div class="pt-x-img"><img src="' + esc(x.image) + '" alt="' + esc(x.title) + '" loading="lazy" referrerpolicy="no-referrer"></div>' : '') +
-      '<div class="pt-x-b"><h2>' + esc(x.title) + '</h2>' + Portal.richText(x.body) + '</div></section>').join('') + '</div>' : '';
+  has(k) { return (Portal.data.layout || ['news', 'ppdb', 'majors', 'gallery']).indexOf(k) >= 0; },
+  /* Susun blok sesuai urutan dari server. parts: html blok bawaan; bagian buatan yang berurutan digabung satu kelompok. */
+  layoutHtml(parts, modern) {
+    const byId = {}; (Portal.data.sections || []).forEach(x => byId['x:' + x.id] = x);
+    let out = '', run = '';
+    const flush = () => { if (run) out += (modern ? '<div class="pt-wrap">' : '') + '<div class="pt-xs">' + run + '</div>' + (modern ? '</div>' : ''); run = ''; };
+    (Portal.data.layout || Object.keys(parts)).forEach(k => {
+      const x = byId[k];
+      if (x) run += '<section class="pt-x" id="pt-x-' + esc(x.id) + '" aria-label="' + esc(x.title) + '">' +
+        (x.image ? '<div class="pt-x-img"><img src="' + esc(x.image) + '" alt="' + esc(x.title) + '" loading="lazy" referrerpolicy="no-referrer"></div>' : '') +
+        '<div class="pt-x-b"><h2>' + esc(x.title) + '</h2>' + Portal.richText(x.body) + '</div></section>';
+      else if (parts[k]) { flush(); out += parts[k]; }
+    });
+    flush();
+    return out;
   },
+  newsLinks() { return Portal.has('news') ? '<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>' : ''; },
   sectionLinks() { return (Portal.data.sections || []).filter(x => x.menu).slice(0, 4).map(x => '<a href="#pt-x-' + esc(x.id) + '">' + esc(x.title) + '</a>').join(''); },
 
   render(root) {
@@ -5503,11 +5521,11 @@ const Portal = {
     if (!cats.some(x => x[0] === Portal.cat)) Portal.cat = 'SEMUA';
     const list = d.news.filter(n => n !== pinned && (Portal.cat === 'SEMUA' || n.category === Portal.cat));
     const wa = c.wa ? Portal.webUrl('wa.me', '/' + c.wa) : '';
-    const ppdbOn = pp.open;
+    const ppdbOn = pp.open && Portal.has('ppdb'), majorsOn = d.majors.length && Portal.has('majors');
     root.innerHTML = `<div class="pt">
       <header class="pt-top"><div class="pt-wrap">
         <div class="pt-brand"><div class="pt-logo">${Portal.logo}</div><div style="min-width:0"><div class="pt-name">${esc(s.name)}</div><div class="pt-sub">${esc(s.city || s.address || 'Portal informasi sekolah')}</div></div></div>
-        <nav class="pt-nav" aria-label="Menu portal">${Portal.sectionLinks()}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-majors">Program Keahlian</a><a href="#pt-contact">Kontak</a></nav>
+        <nav class="pt-nav" aria-label="Menu portal">${Portal.sectionLinks()}${Portal.newsLinks()}${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}${majorsOn ? '<a href="#pt-majors">Program Keahlian</a>' : ''}<a href="#pt-contact">Kontak</a></nav>
         ${Portal.enterBtn('navy')}
       </div></header>
       <section class="pt-hero"><div class="pt-wrap">
@@ -5515,13 +5533,12 @@ const Portal = {
           <span class="pt-kicker">PORTAL RESMI SEKOLAH</span>
           <h1>Kabar sekolah, langsung dari sumbernya.</h1>
           <p>Pengumuman, agenda kegiatan, dan informasi pendaftaran siswa baru ${esc(s.name)}, diperbarui oleh pihak sekolah.</p>
-          <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Daftar Siswa Baru</a>' : ''}<a class="pt-btn line" href="#pt-news">Lihat Pengumuman</a>${d.wali && typeof Wali !== 'undefined' ? '<button type="button" class="pt-btn light" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn light" data-cbt>Ujian CBT (siswa)</button>' : ''}</div>
+          <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Daftar Siswa Baru</a>' : ''}${Portal.has('news') ? '<a class="pt-btn line" href="#pt-news">Lihat Pengumuman</a>' : ''}${d.wali && typeof Wali !== 'undefined' ? '<button type="button" class="pt-btn light" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn light" data-cbt>Ujian CBT (siswa)</button>' : ''}</div>
         </div>
         ${pinned ? Portal.newsCard(pinned, true) : ''}
       </div></section>
       <div class="pt-wrap">
-        ${Portal.sectionsHtml('ATAS')}
-        <div class="pt-main">
+        ${Portal.layoutHtml({ news: `<div class="pt-main">
           <section class="pt-col" id="pt-news" aria-label="Pengumuman">
             <div class="pt-head"><h2 class="pt-h2">Pengumuman</h2>
               ${cats.length > 2 ? '<div class="pt-row" role="group" aria-label="Saring kategori" style="gap:8px">' + cats.map(x => '<button type="button" class="pt-chip" data-cat="' + x[0] + '" aria-pressed="' + (Portal.cat === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' : ''}</div>
@@ -5532,19 +5549,15 @@ const Portal = {
             <p class="pt-sub" style="margin:0 0 12px">Kegiatan sekolah yang akan datang</p>
             ${d.agenda.length ? d.agenda.map(a => '<div class="pt-ag"><div class="pt-ag-d">' + esc(Portal.range(a.date, a.endDate)) + '</div><div><div class="pt-ag-t">' + esc(a.title) + '</div>' + (a.place ? '<div class="pt-ag-p">' + esc(a.place) + '</div>' : '') + '</div></div>').join('') : '<div class="pt-empty">Belum ada agenda terdekat.</div>'}
           </aside>
-        </div>
-        ${ppdbOn ? `<section class="pt-ppdb" id="pt-ppdb" aria-label="PPDB">
+        </div>`, ppdb: ppdbOn ? `<section class="pt-ppdb" id="pt-ppdb" aria-label="PPDB">
           <div style="flex:1 1 340px">
             <div class="pt-cat" style="color:#8a6209">PPDB ${esc(pp.year || '')}</div>
             <h2>Pendaftaran siswa baru sudah dibuka</h2>
             <p>${esc(pp.info || 'Hubungi Tata Usaha sekolah untuk informasi syarat dan jadwal pendaftaran.')}</p>
             <div class="pt-row">${pp.formUrl ? '<a class="pt-btn navy" href="' + esc(pp.formUrl) + '" target="_blank" rel="noopener">Isi Formulir Pendaftaran</a>' : ''}${wa ? '<a class="pt-btn light" href="' + esc(wa) + '" target="_blank" rel="noopener">Tanya lewat WhatsApp</a>' : ''}</div>
-          </div></section>` : ''}
-        ${d.majors.length ? `<section class="pt-sec" id="pt-majors" aria-label="Program keahlian"><h2 class="pt-h2" style="margin-bottom:16px">Program Keahlian</h2>
-          <div class="pt-grid">${d.majors.map(m => '<article class="pt-major"><h3>' + esc(m.name) + '</h3>' + (m.description || m.vision ? '<p class="pt-body">' + esc(m.description || m.vision) + '</p>' : '') + (m.competencies ? '<p class="pt-sub" style="margin:8px 0 0">' + esc(m.competencies) + '</p>' : '') + '</article>').join('')}</div></section>` : ''}
-        ${d.gallery.length ? `<section class="pt-sec" aria-label="Galeri"><h2 class="pt-h2" style="margin-bottom:16px">Prestasi &amp; Galeri</h2>
-          <div class="pt-gal">${d.gallery.map(g => '<figure><img src="' + esc(g.imageUrl) + '" alt="' + esc(g.title) + '" loading="lazy" referrerpolicy="no-referrer"><figcaption>' + esc(g.title) + '</figcaption></figure>').join('')}</div></section>` : ''}
-        ${Portal.sectionsHtml('BAWAH')}
+          </div></section>` : '', majors: majorsOn ? `<section class="pt-sec" id="pt-majors" aria-label="Program keahlian"><h2 class="pt-h2" style="margin-bottom:16px">Program Keahlian</h2>
+          <div class="pt-grid">${d.majors.map(m => '<article class="pt-major"><h3>' + esc(m.name) + '</h3>' + (m.description || m.vision ? '<p class="pt-body">' + esc(m.description || m.vision) + '</p>' : '') + (m.competencies ? '<p class="pt-sub" style="margin:8px 0 0">' + esc(m.competencies) + '</p>' : '') + '</article>').join('')}</div></section>` : '', gallery: d.gallery.length ? `<section class="pt-sec" aria-label="Galeri"><h2 class="pt-h2" style="margin-bottom:16px">Prestasi &amp; Galeri</h2>
+          <div class="pt-gal">${d.gallery.map(g => '<figure><img src="' + esc(g.imageUrl) + '" alt="' + esc(g.title) + '" loading="lazy" referrerpolicy="no-referrer"><figcaption>' + esc(g.title) + '</figcaption></figure>').join('')}</div></section>` : '' })}
       </div>
       <footer class="pt-foot" id="pt-contact"><div class="pt-wrap">
         <div style="flex:2 1 300px"><div style="font-weight:800;font-size:18px;color:#fff">${esc(s.name)}</div>
@@ -5597,20 +5610,22 @@ const Portal = {
     if (!cats.some(x => x[0] === Portal.cat)) Portal.cat = 'SEMUA';
     const list = d.news.filter(n => n !== pinned && (Portal.cat === 'SEMUA' || n.category === Portal.cat));
     const wa = c.wa ? Portal.webUrl('wa.me', '/' + c.wa) : '';
-    const ppdbOn = pp.open, vals = Portal.values(s.tagline);
+    const ppdbOn = pp.open && Portal.has('ppdb'), majorsOn = d.majors.length && Portal.has('majors'), newsOn = Portal.has('news'), vals = Portal.values(s.tagline);
     const hero = d.heroImage ? { imageUrl: d.heroImage, title: '' } : d.gallery[0];
-    let no = 0; const eyebrow = t => '<div class="pm-eyebrow"><b>' + String(++no).padStart(2, '0') + '</b>' + t + '</div>';
+    /* nomor mengikuti urutan tampil blok */
+    const order = (d.layout || ['majors', 'news', 'gallery']).filter(k => k === 'news' || (k === 'majors' && d.majors.length) || (k === 'gallery' && d.gallery.length));
+    const eyebrow = (k, t) => '<div class="pm-eyebrow"><b>' + String(order.indexOf(k) + 1).padStart(2, '0') + '</b>' + t + '</div>';
     const wali = d.wali && typeof Wali !== 'undefined';
     const pinCard = n => '<article class="pm-pin"><div class="pm-badges"><span class="g">DISEMATKAN</span><span>' + esc(Portal.catLabel(n.category)) + '</span></div>' +
       '<h3>' + esc(n.title) + '</h3>' + Portal.bodyHtml(n.body) + '<div class="pm-pin-date">' + fDate(n.date, true) + '</div></article>';
     const card = n => '<article class="pm-card">' + Portal.dateTile(n.date) + '<div style="min-width:0;flex:1"><div class="pt-cat">' + esc(Portal.catLabel(n.category)) + '</div><h3>' + esc(n.title) + '</h3>' + Portal.bodyHtml(n.body) + '</div></article>';
     const majors = d.majors.length ? `<section class="pt-wrap pm-sec" id="pt-majors" aria-label="Program keahlian">
-        <div class="pm-head"><div>${eyebrow('Program keahlian')}<h2 class="pm-h2">Pilihan Program Keahlian</h2></div>
+        <div class="pm-head"><div>${eyebrow('majors', 'Program keahlian')}<h2 class="pm-h2">Pilihan Program Keahlian</h2></div>
           <p class="pm-lead">Program keahlian yang dibuka di ${esc(s.name)}.</p></div>
         <div class="pm-majors">${d.majors.map((m, i) => '<article class="pm-major">' + (m.photo ? '<img class="pm-major-img" src="' + esc(m.photo) + '" alt="Kegiatan ' + esc(m.name) + '" loading="lazy" referrerpolicy="no-referrer">' : '<div class="pm-major-top' + (i % 2 ? ' alt' : '') + '"></div>') + '<div class="pm-major-b"><div class="pm-code' + (i % 2 ? ' alt' : '') + '">' + esc(Portal.majorCode(m.name)) + '</div><h3>' + esc(m.name) + '</h3>' +
           (m.description || m.vision ? '<p class="pt-body">' + esc(m.description || m.vision) + '</p>' : '') + (m.competencies ? '<p class="pt-sub" style="margin:0">' + esc(m.competencies) + '</p>' : '') + '</div></article>').join('')}</div></section>` : '';
     const news = `<section class="pm-white" id="pt-news" aria-label="Pengumuman dan agenda"><div class="pt-wrap pm-sec">
-        <div class="pm-head"><div>${eyebrow('Pengumuman &amp; agenda')}<h2 class="pm-h2">Kabar Terbaru dari Sekolah</h2></div>
+        <div class="pm-head"><div>${eyebrow('news', 'Pengumuman &amp; agenda')}<h2 class="pm-h2">Kabar Terbaru dari Sekolah</h2></div>
           ${cats.length > 2 ? '<div class="pt-row" role="group" aria-label="Saring kategori" style="gap:8px">' + cats.map(x => '<button type="button" class="pt-chip" data-cat="' + x[0] + '" aria-pressed="' + (Portal.cat === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' : ''}</div>
         <div class="pm-news">
           <div class="pm-news-col">${pinned ? pinCard(pinned) : ''}
@@ -5619,12 +5634,12 @@ const Portal = {
             ${d.agenda.length ? d.agenda.map(a => '<div class="pm-ag">' + Portal.dateTile(a.date) + '<div style="min-width:0"><div class="pm-ag-t">' + esc(a.title) + '</div><div class="pm-ag-p">' + esc(Portal.range(a.date, a.endDate)) + (a.place ? ' · ' + esc(a.place) : '') + '</div></div></div>').join('')
               : '<div class="pm-dash">Belum ada agenda terdekat.</div>'}</aside>
         </div></div></section>`;
-    const gallery = d.gallery.length ? `<section class="pt-wrap pm-sec" aria-label="Galeri">${eyebrow('Prestasi &amp; galeri')}<h2 class="pm-h2" style="margin-bottom:28px">Momen di Sekolah</h2>
+    const gallery = d.gallery.length ? `<section class="pt-wrap pm-sec" aria-label="Galeri">${eyebrow('gallery', 'Prestasi &amp; galeri')}<h2 class="pm-h2" style="margin-bottom:28px">Momen di Sekolah</h2>
         <div class="pm-gal">${d.gallery.map(g => '<figure><img src="' + esc(g.imageUrl) + '" alt="' + esc(g.title) + '" loading="lazy" referrerpolicy="no-referrer"><figcaption><span>' + esc(g.title) + '</span></figcaption></figure>').join('')}</div></section>` : '';
     root.innerHTML = `<div class="pt pm">
       <header class="pm-top"><div class="pt-wrap">
         <div class="pt-brand" style="flex:0 1 auto"><div class="pt-logo">${Portal.logo}</div><div style="min-width:0"><div class="pt-name">${esc(s.name)}</div><div class="pm-sub">${esc(s.city || 'Portal informasi sekolah')}</div></div></div>
-        <nav class="pt-nav" aria-label="Menu portal">${Portal.sectionLinks()}${d.majors.length ? '<a href="#pt-majors">Program</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-contact">Kontak</a></nav>
+        <nav class="pt-nav" aria-label="Menu portal">${Portal.sectionLinks()}${majorsOn ? '<a href="#pt-majors">Program</a>' : ''}${Portal.newsLinks()}${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}<a href="#pt-contact">Kontak</a></nav>
         ${Portal.enterBtn('em')}
       </div></header>
       <section class="pm-hero">
@@ -5634,22 +5649,22 @@ const Portal = {
             <h1>Kabar sekolah, <span>langsung</span> dari sumbernya.</h1>
             <div class="pm-bar"></div>
             <p>Pengumuman, agenda kegiatan, dan informasi pendaftaran siswa baru ${esc(s.name)}, diperbarui oleh pihak sekolah.</p>
-            <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Info PPDB ' + esc(pp.year || '') + '</a>' : '<a class="pt-btn em" href="#pt-news">Lihat Pengumuman</a>'}${d.majors.length ? '<a class="pt-btn ghost" href="#pt-majors">Program Keahlian</a>' : ''}${wali ? '<button type="button" class="pt-btn ghost" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn ghost" data-cbt>Ujian CBT (siswa)</button>' : ''}</div>
+            <div class="pt-row">${ppdbOn ? '<a class="pt-btn em" href="#pt-ppdb">Info PPDB ' + esc(pp.year || '') + '</a>' : newsOn ? '<a class="pt-btn em" href="#pt-news">Lihat Pengumuman</a>' : ''}${majorsOn ? '<a class="pt-btn ghost" href="#pt-majors">Program Keahlian</a>' : ''}${wali ? '<button type="button" class="pt-btn ghost" data-wali>Portal Wali (orang tua)</button>' : ''}${d.cbt && typeof Cbt !== 'undefined' ? '<button type="button" class="pt-btn ghost" data-cbt>Ujian CBT (siswa)</button>' : ''}</div>
           </div>
           <figure class="pm-media" style="margin:0">${hero ? '<img src="' + esc(hero.imageUrl) + '" alt="' + esc(hero.title || ('Foto ' + s.name)) + '" referrerpolicy="no-referrer">' + (hero.title ? '<figcaption>' + esc(hero.title) + '</figcaption>' : '')
             : '<div class="pm-motto"><div class="pt-logo">' + Portal.logo + '</div><b>' + esc(s.name) + '</b><span>' + esc(s.tagline || s.address || 'Portal informasi resmi sekolah') + '</span></div>'}</figure>
         </div>
         ${vals.length ? '<div class="pt-wrap"><div class="pm-vals">' + vals.map(v => '<div class="pm-val"><i>' + esc(v.charAt(0).toUpperCase()) + '</i><b>' + esc(v) + '</b></div>').join('') + '</div></div>' : '<div style="height:20px"></div>'}
       </section>
-      <div class="pt-wrap">${Portal.sectionsHtml('ATAS')}</div>${majors}${news}${gallery}<div class="pt-wrap">${Portal.sectionsHtml('BAWAH', d.gallery.length ? ' end' : '')}</div>
-      ${ppdbOn ? `<section class="pm-ppdb" id="pt-ppdb" aria-label="PPDB"><div class="pt-wrap">
+      ${Portal.layoutHtml({ majors, news, gallery, ppdb:
+      ppdbOn ? `<section class="pm-ppdb" id="pt-ppdb" aria-label="PPDB"><div class="pt-wrap">
           <div style="flex:1 1 460px;min-width:0"><small>PPDB ${esc(pp.year || '')}</small><h2>Pendaftaran siswa baru sudah dibuka</h2>
             <p>${esc(pp.info || 'Hubungi Tata Usaha sekolah untuk informasi syarat dan jadwal pendaftaran.')}</p></div>
           <div class="pt-row">${pp.formUrl ? '<a class="pt-btn gold" href="' + esc(pp.formUrl) + '" target="_blank" rel="noopener">Daftar Sekarang</a>' : ''}${wa ? '<a class="pt-btn glass" href="' + esc(wa) + '" target="_blank" rel="noopener">Tanya via WhatsApp</a>' : ''}</div>
-        </div></section>` : ''}
+        </div></section>` : '' }, true)}
       <footer class="pm-foot" id="pt-contact"><div class="pt-wrap">
         <div class="col"><b style="font-size:17px">${esc(s.name)}</b><span>${esc(s.address)}</span>${s.tagline ? '<span style="opacity:.85"><i>' + esc(s.tagline) + '</i></span>' : ''}</div>
-        <div class="col"><b>Navigasi</b>${Portal.sectionLinks()}${d.majors.length ? '<a href="#pt-majors">Program keahlian</a>' : ''}<a href="#pt-news">Pengumuman</a><a href="#pt-agenda">Agenda</a>${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}</div>
+        <div class="col"><b>Navigasi</b>${Portal.sectionLinks()}${majorsOn ? '<a href="#pt-majors">Program keahlian</a>' : ''}${Portal.newsLinks()}${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}</div>
         <div class="col"><b>Kontak</b>${wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp Tata Usaha</a>' : ''}${c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''}${c.mapsUrl ? '<a href="' + esc(c.mapsUrl) + '" target="_blank" rel="noopener">Lokasi di Google Maps</a>' : ''}${!wa && !c.email && !c.mapsUrl ? '<span>Datang langsung ke kantor Tata Usaha.</span>' : ''}</div>
         <div class="col"><b>Untuk guru &amp; staf</b><span>Masuk ke SMART HEADMASTER untuk absensi, nilai, dan administrasi sekolah.</span><div>${Portal.enterBtn('gold')}</div></div>
       </div><div class="pt-wrap"><div class="pm-copy">© ${String(d.today || '').substr(0, 4) || new Date().getFullYear()} ${esc(s.name)} · Isi diterbitkan oleh pihak sekolah.</div></div></footer>
@@ -5687,37 +5702,72 @@ const PortalAdmin = {
     ['Fasilitas', 'BAWAH', '- [Tulis fasilitas pertama]\n- [Tulis fasilitas kedua]'],
     ['Ekstrakurikuler', 'BAWAH', '- [Tulis kegiatan pertama]\n- [Tulis kegiatan kedua]']
   ],
+  BLOCKS: { news: ['Pengumuman & Agenda', 'Blok bawaan'], ppdb: ['Pendaftaran siswa baru (PPDB)', 'Tampil bila kartu PPDB dicentang di Pengaturan portal'], majors: ['Program Keahlian', 'Isi dari Master Data → Jurusan'], gallery: ['Prestasi & Galeri', 'Tampil bila ada foto galeri yang terbit'] },
   async sections(el) {
     el.innerHTML = UI.skeleton(4);
-    let rows;
-    try { rows = (await rpc('entity.list', { entity: 'portalSections', pageSize: 100 })).rows; }
+    let lay;
+    try { lay = await rpc('portal.layoutGet'); }
     catch (e) { el.innerHTML = UI.empty('Gagal memuat bagian portal', e.message, 'alert'); return; }
+    const rows = lay.rows, byKey = {}; rows.forEach(r => byKey['x:' + r.id] = r);
     const reload = () => PortalAdmin.sections(el);
     const form = row => Entity.form('portalSections', row, { onSaved: reload, afterRender: f => {
       const t = f.querySelector('[name=body]'); t.rows = 11; t.style.minHeight = '220px';
       t.insertAdjacentHTML('afterend', '<div class="tiny faint" style="margin-top:4px">Awali baris dengan <b>1.</b> atau <b>-</b> untuk membuat daftar. Baris pendek yang diakhiri titik dua, mis. <b>Visi:</b>, menjadi subjudul.</div>');
     } });
     const left = PortalAdmin.TEMPLATES.filter(t => !rows.some(r => r.title.toLowerCase() === t[0].toLowerCase()));
-    el.innerHTML = `<div class="card card-pad mb stack"><div class="row between wrap"><div class="small muted">Tambahkan bagian apa saja ke portal depan: visi misi, sambutan, sejarah, dan lainnya.</div>
+    el.innerHTML = `<div class="card card-pad mb stack"><div class="row between wrap"><div class="small muted">Tambahkan visi misi, sambutan, sejarah, dan lainnya. <b>Geser ⠿</b> untuk mengatur urutan di portal.</div>
         <button class="btn primary" data-new>${icon('plus', 'sm')}Tambah bagian</button></div>
         ${left.length ? '<div class="row wrap" style="gap:8px"><span class="small">Mulai dari contoh:</span>' + left.map(t => '<button class="btn sm" data-tpl="' + PortalAdmin.TEMPLATES.indexOf(t) + '">' + esc(t[0]) + '</button>').join('') + '</div>' : ''}</div>
-      <div class="card">${rows.length ? rows.map((r, i) => `<div class="row wrap" style="gap:10px;padding:14px 18px;${i ? 'border-top:1px solid var(--border)' : ''}">
-        <span class="row" style="gap:4px"><button class="btn sm" data-mv="${i},-1" aria-label="Naikkan ${esc(r.title)}" ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-mv="${i},1" aria-label="Turunkan ${esc(r.title)}" ${i < rows.length - 1 ? '' : 'disabled'}>↓</button></span>
-        <div style="flex:1 1 200px;min-width:0"><b>${esc(r.title)}</b><div class="tiny faint">${r.position === 'BAWAH' ? 'Di bawah pengumuman' : 'Di atas pengumuman'}${r.imageUrl ? ' · ada foto' : ''}</div></div>
-        <span class="badge ${r.isActive ? 'green' : ''}">${r.isActive ? 'Tampil' : 'Disembunyikan'}</span>
-        <button class="btn sm" data-tog="${i}">${r.isActive ? 'Sembunyikan' : 'Tampilkan'}</button><button class="btn sm" data-ed="${i}">${icon('edit', 'sm')}Ubah</button></div>`).join('') : UI.empty('Belum ada bagian', 'Pilih salah satu contoh di atas atau klik Tambah bagian.', 'file')}</div>`;
+      <div class="card" data-list>${lay.order.map(k => {
+        const r = byKey[k], title = r ? r.title : PortalAdmin.BLOCKS[k][0], on = r ? r.isActive : lay.hidden.indexOf(k) < 0;
+        return `<div class="pa-row" data-k="${esc(k)}"><button type="button" class="pa-grip" aria-label="Geser ${esc(title)}; panah atas atau bawah untuk memindahkan">⠿</button>
+          <div style="flex:1 1 160px;min-width:0"><b>${esc(title)}</b><div class="tiny faint">${r ? 'Bagian buatan Anda' + (r.imageUrl ? ' · ada foto' : '') : PortalAdmin.BLOCKS[k][1]}</div></div>
+          <span class="badge ${on ? 'green' : ''}">${on ? 'Tampil' : 'Disembunyikan'}</span>
+          <span class="row" style="gap:6px"><button class="btn sm" data-tog>${on ? 'Sembunyikan' : 'Tampilkan'}</button>${r ? '<button class="btn sm" data-ed>' + icon('edit', 'sm') + 'Ubah</button>' : ''}</span></div>`;
+      }).join('')}</div><div class="tiny faint" style="margin-top:8px">Judul besar di atas dan kontak di bawah portal letaknya tetap.</div>`;
     el.querySelector('[data-new]').onclick = () => form({});
     $$('[data-tpl]', el).forEach(b => b.onclick = () => { const t = PortalAdmin.TEMPLATES[b.dataset.tpl]; form({ title: t[0], position: t[1], body: t[2] }); });
-    $$('[data-ed]', el).forEach(b => b.onclick = () => form(rows[b.dataset.ed]));
+    const list = el.querySelector('[data-list]');
+    const keyOf = n => n.closest('[data-k]').dataset.k;
+    const order = () => $$('[data-k]', list).map(n => n.dataset.k);
+    let saved = lay.order.join(), chain = Promise.resolve();
+    /* Simpanan diantre supaya geseran cepat tidak saling mendahului. */
+    const save = () => { const now = order(); if (now.join() === saved) return; saved = now.join();
+      chain = chain.then(() => rpc('portal.layoutSave', { order: now, hidden: lay.hidden })).then(() => UI.toast('Urutan disimpan.', 'ok'), e => { UI.err(e); reload(); }); };
+    $$('[data-ed]', el).forEach(b => b.onclick = () => form(byKey[keyOf(b)]));
     $$('[data-tog]', el).forEach(b => b.onclick = () => UI.busy(b, async () => {
-      const r = rows[b.dataset.tog];
-      try { await rpc('entity.save', { entity: 'portalSections', data: { id: r.id, isActive: !r.isActive } }); await reload(); } catch (e) { UI.err(e); }
+      const k = keyOf(b), r = byKey[k];
+      try {
+        await chain;
+        if (r) await rpc('entity.save', { entity: 'portalSections', data: { id: r.id, isActive: !r.isActive } });
+        else await rpc('portal.layoutSave', { order: order(), hidden: lay.hidden.indexOf(k) < 0 ? lay.hidden.concat(k) : lay.hidden.filter(x => x !== k) });
+        await reload();
+      } catch (e) { UI.err(e); }
     }));
-    $$('[data-mv]', el).forEach(b => b.onclick = () => UI.busy(b, async () => {
-      const a = b.dataset.mv.split(',').map(Number), ids = rows.map(r => r.id), x = ids.splice(a[0], 1)[0];
-      ids.splice(a[0] + a[1], 0, x);
-      try { await rpc('portal.sectionsOrder', { ids }); await reload(); } catch (e) { UI.err(e); }
-    }));
+    $$('.pa-grip', list).forEach(g => {
+      const row = g.closest('[data-k]');
+      g.onkeydown = e => {
+        const up = e.key === 'ArrowUp', sib = up ? row.previousElementSibling : e.key === 'ArrowDown' ? row.nextElementSibling : null;
+        if (!sib) return;
+        e.preventDefault();
+        if (up) row.after(sib); else row.before(sib);
+        save();
+      };
+      /* Yang dipindah tetangganya, bukan baris yang dipegang, supaya sentuhan di HP tidak terputus. */
+      g.onpointerdown = e => {
+        if (e.button) return;
+        g.setPointerCapture(e.pointerId); row.classList.add('drag');
+        g.onpointermove = m => {
+          let x;
+          const mid = y => { const b = y.getBoundingClientRect(); return b.top + b.height / 2; };
+          while ((x = row.previousElementSibling) && m.clientY < mid(x)) row.after(x);
+          while ((x = row.nextElementSibling) && m.clientY > mid(x)) row.before(x);
+          const box = row.getBoundingClientRect();
+          if (box.top < 70 || box.bottom > innerHeight - 80) row.scrollIntoView({ block: 'nearest' });
+        };
+        g.onpointerup = g.onpointercancel = () => { g.onpointermove = g.onpointerup = g.onpointercancel = null; row.classList.remove('drag'); save(); };
+      };
+    });
   },
 
   async settings(el, sm) {
