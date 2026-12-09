@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>SMART HEADMASTER</title>
+  <title>SEKAWAN</title>
   <meta name="theme-color" content="#0b7a4b">
-  <meta name="description" content="Sistem Kendali dan Manajemen Kepala Sekolah — SMK Pondok Pesantren Miftahul Ulum Solokuro.">
+  <meta name="description" content="Sistem Elektronik Kelola Akademik dan Warga Sekolah — SMK Pondok Pesantren Miftahul Ulum Solokuro.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SMART HM">
-  <meta name="sh-build" content="3.17.0-202612071246">
+  <meta name="apple-mobile-web-app-title" content="SEKAWAN">
+  <meta name="sh-build" content="3.18.0-202612091351">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -27,7 +27,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
 /* ==========================================================================
-   SMART HEADMASTER — Design system
+   SEKAWAN — Design system
    Hijau segar (utama) · Putih · Emas (aksen) — mobile-first, light/dark
    ========================================================================== */
 :root{
@@ -187,6 +187,7 @@ h1,h2,h3,h4{margin:0;line-height:1.25}
 textarea.input{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
 .input:focus{border-color:var(--em-500);box-shadow:0 0 0 3px var(--primary-soft)}
 .input-icon{position:relative}.input-icon .ico{position:absolute;left:12px;top:11px;color:var(--faint)}.input-icon .input{padding-left:38px}
+.input-icon .pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;background:transparent;color:var(--faint);border-radius:8px;cursor:pointer;padding:0}.input-icon .pw-eye:hover,.input-icon .pw-eye:focus-visible{color:var(--em-500);background:var(--primary-soft)}.input-icon .pw-eye .ico{position:static}#lg-p{padding-right:44px}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .form-grid .full{grid-column:1/-1}
 @media (max-width:640px){.form-grid{grid-template-columns:1fr}}
@@ -401,7 +402,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
     <div style="min-height:100vh;display:grid;place-items:center">
       <div style="text-align:center;color:#5b6b7f;font-family:sans-serif">
         <div class="skel" style="width:64px;height:64px;border-radius:18px;margin:0 auto 14px"></div>
-        Memuat SMART HEADMASTER…
+        Memuat SEKAWAN…
       </div>
     </div>
   </div>
@@ -450,10 +451,10 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.17.0'; </script>
+  <script>window.APP_VERSION = '3.18.0'; </script>
   <script>
 /* =====================================================================
-   SMART HEADMASTER — JsCore: util, RPC, state, shell, router, komponen UI
+   SEKAWAN — JsCore: util, RPC, state, shell, router, komponen UI
    ===================================================================== */
 'use strict';
 
@@ -505,6 +506,7 @@ const ICONS = {
   arrowLeft: '<path d="M19 12H5M11 19l-7-7 7-7"/>',
   chevronLeft: '<path d="m15 18-6-6 6-6"/>', chevronRight: '<path d="m9 18 6-6-6-6"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.6M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
   award: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/>',
   layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/>',
@@ -846,12 +848,9 @@ const App = {
       <div class="login-wrap">
         <section class="login-hero">${typeof Portal !== 'undefined' && Portal.segar ? '<div class="login-scene">' + Portal.segar.scene + '</div>' : ''}
           <div>
-            <div class="row"><div class="brand-mark">SH</div><div><b style="letter-spacing:1px">SMART HEADMASTER</b><div class="small">Sistem Kendali dan Manajemen Kepala Sekolah</div></div></div>
-            <h1>Satu dashboard untuk mengendalikan seluruh kegiatan sekolah.</h1>
+            <div class="row"><div class="brand-mark">SK</div><div><b style="letter-spacing:1px">SEKAWAN</b><div class="small">Sistem Elektronik Kelola Akademik dan Warga Sekolah</div></div></div>
+            <h1>Terhubung untuk Maju.</h1>
             <p style="max-width:520px">SMK Pondok Pesantren Miftahul Ulum Solokuro – Lamongan</p>
-            <div class="smart">
-              <div><b>S</b>Sistematis</div><div><b>M</b>Mutu</div><div><b>A</b>Akhlak</div><div><b>R</b>Responsif</div><div><b>T</b>Teknologi</div>
-            </div>
           </div>
           <p class="small" style="margin:24px 0 0;position:relative;z-index:1"><i>Disiplin, Berkarakter, Kompeten, Inovatif dan Mandiri.</i></p>
         </section>
@@ -860,7 +859,7 @@ const App = {
             <div><h2>Masuk</h2><p class="muted" style="margin:0">Gunakan akun yang diberikan administrator sekolah.</p></div>
             ${msg ? '<div class="badge red" style="height:auto;padding:8px 12px;white-space:normal">' + esc(msg) + '</div>' : ''}
             <div class="field"><label for="lg-u">Username</label><div class="input-icon">${icon('users')}<input class="input" id="lg-u" name="username" autocomplete="username" autocapitalize="none" required></div></div>
-            <div class="field"><label for="lg-p">Kata sandi</label><div class="input-icon">${icon('key')}<input class="input" id="lg-p" name="password" type="password" autocomplete="current-password" required></div></div>
+            <div class="field"><label for="lg-p">Kata sandi</label><div class="input-icon">${icon('key')}<input class="input" id="lg-p" name="password" type="password" autocomplete="current-password" required><button class="pw-eye" type="button" id="lg-eye" aria-label="Tampilkan kata sandi" aria-pressed="false" title="Tampilkan kata sandi">${icon('eye')}</button></div></div>
             <button class="btn primary lg" type="submit" data-busy="Memeriksa…">${icon('arrowRight')}Masuk</button>
             <p class="tiny faint" style="margin:0">Lupa kata sandi? Hubungi administrator untuk reset. Sesi berakhir otomatis setelah 12 jam.</p>
             ${typeof Portal !== 'undefined' ? '<button class="btn ghost" type="button" id="lg-portal">' + icon('arrowLeft') + 'Portal informasi sekolah</button>' : ''}
@@ -879,6 +878,14 @@ const App = {
     if ($('#lg-cbt')) $('#lg-cbt').onclick = () => Cbt.front($('#root'), { back: () => this.renderLogin() });
     if ($('#lg-tugas')) $('#lg-tugas').onclick = () => TugasSiswa.front($('#root'), { back: () => this.renderLogin() });
     if ($('#lg-wali')) $('#lg-wali').onclick = () => Wali.front($('#root'), { back: () => this.renderLogin() });
+    const pwEye = $('#lg-eye'), pwIn = $('#lg-p');
+    const pwShow = on => {
+      pwIn.type = on ? 'text' : 'password';
+      pwEye.innerHTML = icon(on ? 'eyeOff' : 'eye');
+      const t = on ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi';
+      pwEye.setAttribute('aria-label', t); pwEye.title = t; pwEye.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    pwEye.onclick = () => { const pos = pwIn.selectionStart; pwShow(pwIn.type === 'password'); pwIn.focus(); try { pwIn.setSelectionRange(pos, pos); } catch (e) {} };
     $('#login-form').onsubmit = e => {
       e.preventDefault();
       const btn = e.target.querySelector('button[type=submit]');
@@ -887,7 +894,7 @@ const App = {
           const res = await Api.call('apiLogin', [$('#lg-u').value.trim(), $('#lg-p').value, navigator.userAgent]);
           this.state.token = res.token; sess('token', res.token); store('staff', '1');
           await this.boot();
-        } catch (err) { UI.err(err); $('#lg-p').value = ''; $('#lg-p').focus(); }
+        } catch (err) { UI.err(err); pwShow(false); $('#lg-p').value = ''; $('#lg-p').focus(); }
       });
     };
     setTimeout(() => { const u = $('#lg-u'); if (u) u.focus(); }, 50);
@@ -919,7 +926,7 @@ const App = {
   forcePassword() {
     Charts.destroyAll();
     $('#root').innerHTML = `<div class="login-panel" style="min-height:100vh"><form class="login-card stack card card-pad" id="pw-form">
-      <div class="row"><div class="brand-mark">SH</div><div><h2 style="font-size:20px">Ganti kata sandi</h2><div class="small muted">Wajib sebelum memakai aplikasi.</div></div></div>
+      <div class="row"><div class="brand-mark">SK</div><div><h2 style="font-size:20px">Ganti kata sandi</h2><div class="small muted">Wajib sebelum memakai aplikasi.</div></div></div>
       <div class="field"><label>Kata sandi sementara / lama</label><input class="input" type="password" name="old" autocomplete="current-password" required></div>
       <div class="field"><label>Kata sandi baru</label><input class="input" type="password" name="n1" autocomplete="new-password" minlength="8" required><span class="tiny faint">Minimal 8 karakter, berisi huruf dan angka.</span></div>
       <div class="field"><label>Ulangi kata sandi baru</label><input class="input" type="password" name="n2" autocomplete="new-password" required></div>
@@ -1042,7 +1049,7 @@ const App = {
     $('#root').innerHTML = `
       <div class="app ${mini ? 'mini' : ''}" id="app">
         <aside class="sidebar" id="sidebar">
-          <div class="sb-head"><div class="brand-mark">SH</div><div class="sb-title">SMART HEADMASTER<small>${esc(s.SCHOOL_NAME ? 'SMK PP Miftahul Ulum' : '')}</small></div></div>
+          <div class="sb-head"><div class="brand-mark">SK</div><div class="sb-title">SEKAWAN<small>${esc(s.SCHOOL_NAME ? 'SMK PP Miftahul Ulum' : '')}</small></div></div>
           <nav class="sb-nav" id="sb-nav">
             ${navHtml(split.main)}
             ${split.more.length ? '<button type="button" class="sb-link sb-more-btn" id="sb-more-btn" aria-expanded="false" aria-controls="sb-more" title="Lainnya">' + icon('grid') + '<span>Lainnya</span>' + icon('chevronRight', 'sm') + '</button><div id="sb-more" class="hidden">' + navHtml(split.more) + '</div>' : ''}
@@ -1055,7 +1062,7 @@ const App = {
           <header class="header">
             <button class="icon-btn show-sm" id="btn-drawer" aria-label="Menu">${icon('menu')}</button>
             <button class="icon-btn hide-sm" id="btn-mini" aria-label="Perkecil sidebar">${icon('sidebar')}</button>
-            <div class="grow"><div class="crumb hide-sm">${esc(s.SCHOOL_NAME || '')}</div><h1 id="page-title" class="truncate">SMART HEADMASTER</h1></div>
+            <div class="grow"><div class="crumb hide-sm">${esc(s.SCHOOL_NAME || '')}</div><h1 id="page-title" class="truncate">SEKAWAN</h1></div>
             <button class="icon-btn" id="btn-theme" aria-label="Ganti tema">${icon('moon')}</button>
             <div style="position:relative">
               <button class="icon-btn" id="btn-notif" aria-label="Notifikasi">${icon('bell')}<span class="dot hidden" id="notif-dot"></span></button>
@@ -1968,7 +1975,8 @@ const MyAtt = {
     $('#a-out').onclick = e => UI.busy(e.currentTarget, async () => {
       try {
         if (await UI.confirm('Absen pulang', 'Catat absen pulang sekarang?', 'Ya, pulang')) {
-          const res = await rpc('att.checkOut', {}); UI.toast('Absen pulang tercatat pukul ' + fTime(res.checkOutAt) + '.', 'ok'); MyAtt.render(view);
+          const geo = cfg.geofence === 'OFF' ? {} : await MyAtt.locate();
+          const res = await rpc('att.checkOut', geo); UI.toast('Absen pulang tercatat pukul ' + fTime(res.checkOutAt) + '.', 'ok'); MyAtt.render(view);
         }
       } catch (err) { UI.err(err); }
     });
@@ -5738,7 +5746,7 @@ const Portal = {
         <div class="col"><b style="font-size:17px">${esc(s.name)}</b><span>${esc(s.address)}</span>${s.tagline ? '<span style="opacity:.85"><i>' + esc(s.tagline) + '</i></span>' : ''}</div>
         <div class="col"><b>Navigasi</b>${Portal.sectionLinks()}${majorsOn ? '<a href="#pt-majors">Program keahlian</a>' : ''}${Portal.newsLinks()}${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}</div>
         <div class="col"><b>Kontak</b>${wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp Tata Usaha</a>' : ''}${c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''}${c.mapsUrl ? '<a href="' + esc(c.mapsUrl) + '" target="_blank" rel="noopener">Lokasi di Google Maps</a>' : ''}${!wa && !c.email && !c.mapsUrl ? '<span>Datang langsung ke kantor Tata Usaha.</span>' : ''}</div>
-        <div class="col"><b>Untuk guru &amp; staf</b><span>Masuk ke SMART HEADMASTER untuk absensi, nilai, dan administrasi sekolah.</span><div>${Portal.enterBtn('gold')}</div></div>
+        <div class="col"><b>Untuk guru &amp; staf</b><span>Masuk ke SEKAWAN untuk absensi, nilai, dan administrasi sekolah.</span><div>${Portal.enterBtn('gold')}</div></div>
       </div><div class="pt-wrap"><div class="pm-copy">© ${String(d.today || '').substr(0, 4) || new Date().getFullYear()} ${esc(s.name)} · Isi diterbitkan oleh pihak sekolah.</div></div></footer>${seg ? seg.wa(wa) : ''}
     </div>`;
     Portal.bind(root);
