@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>SEKAWAN</title>
+  <title>tataSMK</title>
   <meta name="theme-color" content="#0b7a4b">
-  <meta name="description" content="Sistem Elektronik Kelola Akademik dan Warga Sekolah — SMK Pondok Pesantren Miftahul Ulum Solokuro.">
+  <meta name="description" content="tataSMK — aplikasi sekolah SMK Pondok Pesantren Miftahul Ulum Solokuro.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="SEKAWAN">
-  <meta name="sh-build" content="3.18.0-202612091351">
+  <meta name="apple-mobile-web-app-title" content="tataSMK">
+  <meta name="sh-build" content="3.18.3-202612120114">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -27,7 +27,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
 /* ==========================================================================
-   SEKAWAN — Design system
+   tataSMK — Design system
    Hijau segar (utama) · Putih · Emas (aksen) — mobile-first, light/dark
    ========================================================================== */
 :root{
@@ -402,7 +402,7 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
     <div style="min-height:100vh;display:grid;place-items:center">
       <div style="text-align:center;color:#5b6b7f;font-family:sans-serif">
         <div class="skel" style="width:64px;height:64px;border-radius:18px;margin:0 auto 14px"></div>
-        Memuat SEKAWAN…
+        Memuat tataSMK…
       </div>
     </div>
   </div>
@@ -451,10 +451,10 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0}
   })();
   </script>
   <div id="modal-root"></div>
-  <script>window.APP_VERSION = '3.18.0'; </script>
+  <script>window.APP_VERSION = '3.18.3'; </script>
   <script>
 /* =====================================================================
-   SEKAWAN — JsCore: util, RPC, state, shell, router, komponen UI
+   tataSMK — JsCore: util, RPC, state, shell, router, komponen UI
    ===================================================================== */
 'use strict';
 
@@ -848,7 +848,7 @@ const App = {
       <div class="login-wrap">
         <section class="login-hero">${typeof Portal !== 'undefined' && Portal.segar ? '<div class="login-scene">' + Portal.segar.scene + '</div>' : ''}
           <div>
-            <div class="row"><div class="brand-mark">SK</div><div><b style="letter-spacing:1px">SEKAWAN</b><div class="small">Sistem Elektronik Kelola Akademik dan Warga Sekolah</div></div></div>
+            <div class="row"><div class="brand-mark">tS</div><div><b style="letter-spacing:1px">tataSMK</b><div class="small">SMK PP Miftahul Ulum Solokuro</div></div></div>
             <h1>Terhubung untuk Maju.</h1>
             <p style="max-width:520px">SMK Pondok Pesantren Miftahul Ulum Solokuro – Lamongan</p>
           </div>
@@ -926,7 +926,7 @@ const App = {
   forcePassword() {
     Charts.destroyAll();
     $('#root').innerHTML = `<div class="login-panel" style="min-height:100vh"><form class="login-card stack card card-pad" id="pw-form">
-      <div class="row"><div class="brand-mark">SK</div><div><h2 style="font-size:20px">Ganti kata sandi</h2><div class="small muted">Wajib sebelum memakai aplikasi.</div></div></div>
+      <div class="row"><div class="brand-mark">tS</div><div><h2 style="font-size:20px">Ganti kata sandi</h2><div class="small muted">Wajib sebelum memakai aplikasi.</div></div></div>
       <div class="field"><label>Kata sandi sementara / lama</label><input class="input" type="password" name="old" autocomplete="current-password" required></div>
       <div class="field"><label>Kata sandi baru</label><input class="input" type="password" name="n1" autocomplete="new-password" minlength="8" required><span class="tiny faint">Minimal 8 karakter, berisi huruf dan angka.</span></div>
       <div class="field"><label>Ulangi kata sandi baru</label><input class="input" type="password" name="n2" autocomplete="new-password" required></div>
@@ -1049,7 +1049,7 @@ const App = {
     $('#root').innerHTML = `
       <div class="app ${mini ? 'mini' : ''}" id="app">
         <aside class="sidebar" id="sidebar">
-          <div class="sb-head"><div class="brand-mark">SK</div><div class="sb-title">SEKAWAN<small>${esc(s.SCHOOL_NAME ? 'SMK PP Miftahul Ulum' : '')}</small></div></div>
+          <div class="sb-head"><div class="brand-mark">tS</div><div class="sb-title">tataSMK<small>${esc(s.SCHOOL_NAME ? 'SMK PP Miftahul Ulum' : '')}</small></div></div>
           <nav class="sb-nav" id="sb-nav">
             ${navHtml(split.main)}
             ${split.more.length ? '<button type="button" class="sb-link sb-more-btn" id="sb-more-btn" aria-expanded="false" aria-controls="sb-more" title="Lainnya">' + icon('grid') + '<span>Lainnya</span>' + icon('chevronRight', 'sm') + '</button><div id="sb-more" class="hidden">' + navHtml(split.more) + '</div>' : ''}
@@ -1062,7 +1062,7 @@ const App = {
           <header class="header">
             <button class="icon-btn show-sm" id="btn-drawer" aria-label="Menu">${icon('menu')}</button>
             <button class="icon-btn hide-sm" id="btn-mini" aria-label="Perkecil sidebar">${icon('sidebar')}</button>
-            <div class="grow"><div class="crumb hide-sm">${esc(s.SCHOOL_NAME || '')}</div><h1 id="page-title" class="truncate">SEKAWAN</h1></div>
+            <div class="grow"><div class="crumb hide-sm">${esc(s.SCHOOL_NAME || '')}</div><h1 id="page-title" class="truncate">tataSMK</h1></div>
             <button class="icon-btn" id="btn-theme" aria-label="Ganti tema">${icon('moon')}</button>
             <div style="position:relative">
               <button class="icon-btn" id="btn-notif" aria-label="Notifikasi">${icon('bell')}<span class="dot hidden" id="notif-dot"></span></button>
@@ -5746,7 +5746,7 @@ const Portal = {
         <div class="col"><b style="font-size:17px">${esc(s.name)}</b><span>${esc(s.address)}</span>${s.tagline ? '<span style="opacity:.85"><i>' + esc(s.tagline) + '</i></span>' : ''}</div>
         <div class="col"><b>Navigasi</b>${Portal.sectionLinks()}${majorsOn ? '<a href="#pt-majors">Program keahlian</a>' : ''}${Portal.newsLinks()}${ppdbOn ? '<a href="#pt-ppdb">PPDB</a>' : ''}</div>
         <div class="col"><b>Kontak</b>${wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp Tata Usaha</a>' : ''}${c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''}${c.mapsUrl ? '<a href="' + esc(c.mapsUrl) + '" target="_blank" rel="noopener">Lokasi di Google Maps</a>' : ''}${!wa && !c.email && !c.mapsUrl ? '<span>Datang langsung ke kantor Tata Usaha.</span>' : ''}</div>
-        <div class="col"><b>Untuk guru &amp; staf</b><span>Masuk ke SEKAWAN untuk absensi, nilai, dan administrasi sekolah.</span><div>${Portal.enterBtn('gold')}</div></div>
+        <div class="col"><b>Untuk guru &amp; staf</b><span>Masuk ke tataSMK untuk absensi, nilai, dan administrasi sekolah.</span><div>${Portal.enterBtn('gold')}</div></div>
       </div><div class="pt-wrap"><div class="pm-copy">© ${String(d.today || '').substr(0, 4) || new Date().getFullYear()} ${esc(s.name)} · Isi diterbitkan oleh pihak sekolah.</div></div></footer>${seg ? seg.wa(wa) : ''}
     </div>`;
     Portal.bind(root);

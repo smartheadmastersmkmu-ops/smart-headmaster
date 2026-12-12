@@ -1,7 +1,7 @@
 {
-  "name": "SEKAWAN",
-  "short_name": "SEKAWAN",
-  "description": "Sistem Elektronik Kelola Akademik dan Warga Sekolah — SMK Pondok Pesantren Miftahul Ulum Solokuro.",
+  "name": "tataSMK",
+  "short_name": "tataSMK",
+  "description": "tataSMK — aplikasi sekolah SMK Pondok Pesantren Miftahul Ulum Solokuro.",
   "lang": "id",
   "start_url": "./",
   "scope": "./",
